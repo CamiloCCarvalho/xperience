@@ -1882,8 +1882,8 @@ class PaymentMethod(models.Model):
     """
     Método de pagamento associado a um usuário.
 
-    Não armazena CVV nem o número completo do cartão em texto plano.
-    Guarda um token (placeholder, NÃO substitui tokenização PCI),
+    Não armazena CVV nem o número completo do cartão.
+    Guarda um token local (placeholder até a tokenização de um gateway),
     os últimos 4 dígitos e metadados auxiliares (validade, titular,
     plano contratado e CPF mascarado).
     """

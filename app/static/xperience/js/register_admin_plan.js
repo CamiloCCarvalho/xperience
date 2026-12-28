@@ -105,6 +105,7 @@
         });
         if (radio) {
             radio.addEventListener('change', function () { if (radio.checked) open(); });
+            if (radio.checked) open();
         }
     });
 })();

@@ -1,10 +1,13 @@
+import re
+import uuid
 from decimal import Decimal, InvalidOperation
+from typing import cast
 
 from django import forms
 from django.contrib.auth.password_validation import validate_password
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
-from typing import cast
 
 from app.models import (
     BudgetGoal,
@@ -16,6 +19,7 @@ from app.models import (
     JobRole,
     JobHistory,
     Membership,
+    PaymentMethod,
     Project,
     Task,
     TimeEntry,
@@ -54,41 +58,11 @@ class AdminRegisterForm(forms.Form):
         widget=forms.PasswordInput(attrs=_auth_password_attrs, render_value=False),
     )
 
-
-    # Payment fields (CVV MUST NOT be stored) - we will hash the card number
-    card_number = forms.CharField(
-        label="Número do cartão",
-        required=False,
-        widget=forms.TextInput(attrs=_auth_input_attrs),
-    )
-    expiry_month = forms.IntegerField(
-        label="Mês (MM)", required=False, min_value=1, max_value=12, widget=forms.NumberInput(attrs=_auth_input_attrs)
-    )
-    expiry_year = forms.IntegerField(
-        label="Ano (YYYY)", required=False, min_value=2023, widget=forms.NumberInput(attrs=_auth_input_attrs)
-    )
-    card_holder_name = forms.CharField(label="Nome do titular", required=False, widget=forms.TextInput(attrs=_auth_input_attrs))
-    
-    plan = forms.ChoiceField(
-        label="Plano",
-        required=False,
-        choices=[("free", "Grátis"), ("standard", "Padrão"), ("premium", "Premium")],
-    )
-    
-    
-
     def clean_email(self):
         email = self.cleaned_data["email"].strip().lower()
         if User.objects.filter(email__iexact=email).exists():
             raise forms.ValidationError("Já existe uma conta com este email.")
         return email
-
-    def clean_card_number(self):
-        num = self.cleaned_data.get("card_number") or ""
-        digits = "".join([c for c in num if c.isdigit()])
-        if digits and not (12 <= len(digits) <= 19):
-            raise forms.ValidationError("Número do cartão inválido.")
-        return digits
 
     def clean(self):
         data = super().clean()
@@ -103,29 +77,246 @@ class AdminRegisterForm(forms.Form):
         return data
 
     def save(self) -> User:
-        from django.contrib.auth.hashers import make_password
-
-        user = User.objects.create_user(
+        return User.objects.create_user(
             email=self.cleaned_data["email"],
             password=self.cleaned_data["password"],
             first_name=self.cleaned_data["full_name"],
             platform_role=User.PlatformRole.ADMIN,
         )
 
-        # store minimal payment metadata on the user
-        card_number = self.cleaned_data.get("card_number") or ""
-        if card_number:
-            last4 = card_number[-4:]
-            # use Django's password hasher to store a hash of the card number
-            card_hash = make_password(card_number)
-            user.card_hash = card_hash
-            user.card_last4 = last4
-            user.card_holder_name = self.cleaned_data.get("card_holder_name", "") or ""
-            user.card_expiry_month = self.cleaned_data.get("expiry_month")
-            user.card_expiry_year = self.cleaned_data.get("expiry_year")
-            user.card_brand = ""  # brand detection could be added later
-            user.save(update_fields=["card_hash", "card_last4", "card_holder_name", "card_expiry_month", "card_expiry_year", "card_brand"])
 
+def _digits_only(value: str) -> str:
+    return "".join(ch for ch in value if ch.isdigit())
+
+
+def _luhn_ok(digits: str) -> bool:
+    total = 0
+    for index, char in enumerate(reversed(digits)):
+        number = int(char)
+        if index % 2 == 1:
+            number *= 2
+            if number > 9:
+                number -= 9
+        total += number
+    return total % 10 == 0
+
+
+def _detect_card_brand(digits: str) -> str:
+    if digits.startswith("4"):
+        return "visa"
+    if digits[:2] in {"34", "37"}:
+        return "amex"
+    prefix2 = int(digits[:2]) if len(digits) >= 2 else 0
+    prefix4 = int(digits[:4]) if len(digits) >= 4 else 0
+    if 51 <= prefix2 <= 55 or 2221 <= prefix4 <= 2720:
+        return "mastercard"
+    if digits.startswith("6011") or digits.startswith("65") or digits[:3] in {
+        "644",
+        "645",
+        "646",
+        "647",
+        "648",
+        "649",
+    }:
+        return "discover"
+    if digits.startswith("36") or digits.startswith("38") or digits[:3] in {
+        "300",
+        "301",
+        "302",
+        "303",
+        "304",
+        "305",
+    }:
+        return "diners"
+    return ""
+
+
+def _cpf_ok(digits: str) -> bool:
+    if len(digits) != 11 or digits == digits[0] * 11:
+        return False
+
+    def _check_digit(base: str, factor: int) -> int:
+        total = sum(int(digit) * weight for digit, weight in zip(base, range(factor, 1, -1)))
+        remainder = (total * 10) % 11
+        return 0 if remainder == 10 else remainder
+
+    digit1 = _check_digit(digits[:9], 10)
+    digit2 = _check_digit(digits[:10], 11)
+    return digits[-2:] == f"{digit1}{digit2}"
+
+
+def _parse_expiry(raw: str) -> tuple[int, int]:
+    text = (raw or "").strip()
+    month: int
+    year: int
+    if "/" in text:
+        left, right = text.split("/", 1)
+        month_digits = _digits_only(left)
+        year_digits = _digits_only(right)
+        if not month_digits or not year_digits:
+            raise forms.ValidationError("Validade inválida. Use MM/AA.")
+        month = int(month_digits)
+        year = int(year_digits)
+    else:
+        digits = _digits_only(text)
+        if len(digits) == 3:
+            month = int(digits[:1])
+            year = int(digits[1:])
+        elif len(digits) == 4:
+            month = int(digits[:2])
+            year = int(digits[2:])
+        elif len(digits) == 6:
+            month = int(digits[:2])
+            year = int(digits[2:])
+        else:
+            raise forms.ValidationError("Validade inválida. Use MM/AA.")
+    if year < 100:
+        year += 2000
+    if month < 1 or month > 12:
+        raise forms.ValidationError("Mês de validade inválido.")
+    return month, year
+
+
+class AdminPlanRegisterForm(AdminRegisterForm):
+    """Cadastro de admin com plano e pagamento.
+
+    Os nomes dos campos acompanham o HTML da página. O CVV é validado e
+    descartado: nunca entra em cleaned_data persistido nem no banco.
+    """
+
+    card_number = forms.CharField(
+        label="Número do Cartão",
+        widget=forms.TextInput(attrs=_auth_input_attrs),
+        error_messages={"required": "Informe o número do cartão."},
+    )
+    expiry_date = forms.CharField(
+        label="Validade",
+        widget=forms.TextInput(attrs=_auth_input_attrs),
+        error_messages={"required": "Informe a validade do cartão."},
+    )
+    cvv = forms.CharField(
+        label="CVV",
+        widget=forms.TextInput(attrs=_auth_input_attrs),
+        error_messages={"required": "Informe o CVV."},
+    )
+    card_holder_name = forms.CharField(
+        label="Nome no Cartão",
+        max_length=255,
+        widget=forms.TextInput(attrs=_auth_input_attrs),
+        error_messages={"required": "Informe o nome no cartão."},
+    )
+    cpf = forms.CharField(
+        label="CPF do Titular",
+        widget=forms.TextInput(attrs=_auth_input_attrs),
+        error_messages={"required": "Informe o CPF do titular."},
+    )
+    plan = forms.ChoiceField(
+        label="Plano",
+        choices=[("standard", "Padrão"), ("premium", "Premium")],
+        error_messages={
+            "required": "Selecione um plano.",
+            "invalid_choice": "Selecione um plano válido.",
+        },
+    )
+
+    def clean_card_number(self):
+        digits = _digits_only(self.cleaned_data.get("card_number") or "")
+        if not digits.isdigit() or not (13 <= len(digits) <= 19) or not _luhn_ok(digits):
+            raise forms.ValidationError("Número do cartão inválido.")
+        return digits
+
+    def clean_expiry_date(self):
+        raw = self.cleaned_data.get("expiry_date") or ""
+        try:
+            month, year = _parse_expiry(raw)
+        except (TypeError, ValueError):
+            raise forms.ValidationError("Validade inválida. Use MM/AA.")
+        now = timezone.now()
+        if (year, month) < (now.year, now.month):
+            raise forms.ValidationError("Cartão expirado.")
+        self.cleaned_expiry_month = month
+        self.cleaned_expiry_year = year
+        return f"{month:02d}/{year % 100:02d}"
+
+    def clean_cvv(self):
+        digits = _digits_only(self.cleaned_data.get("cvv") or "")
+        if len(digits) not in {3, 4}:
+            raise forms.ValidationError("CVV inválido.")
+        return digits
+
+    def clean_card_holder_name(self):
+        name = (self.cleaned_data.get("card_holder_name") or "").strip()
+        if len(name) < 2:
+            raise forms.ValidationError("Informe o nome no cartão.")
+        if not re.search(r"[A-Za-zÀ-ÿ]", name):
+            raise forms.ValidationError("Nome no cartão inválido.")
+        return name
+
+    def clean_cpf(self):
+        digits = _digits_only(self.cleaned_data.get("cpf") or "")
+        if not _cpf_ok(digits):
+            raise forms.ValidationError("CPF inválido.")
+        return digits
+
+    def clean(self):
+        data = super().clean()
+        if not data:
+            return data
+        card_number = data.get("card_number") or ""
+        cvv = data.get("cvv") or ""
+        if card_number and cvv:
+            brand = _detect_card_brand(card_number)
+            expected = 4 if brand == "amex" else 3
+            if brand and len(cvv) != expected:
+                self.add_error("cvv", "CVV inválido.")
+        # CVV só vale para a validação desta requisição; nunca persistir.
+        data.pop("cvv", None)
+        return data
+
+    def save(self) -> User:
+        card_number = self.cleaned_data["card_number"]
+        last4 = card_number[-4:]
+        brand = _detect_card_brand(card_number)
+        holder = self.cleaned_data["card_holder_name"]
+        expiry_month = self.cleaned_expiry_month
+        expiry_year = self.cleaned_expiry_year
+        cpf_digits = self.cleaned_data["cpf"]
+        plan = self.cleaned_data["plan"]
+        # Máscara: não persistir o CPF completo.
+        cpf_masked = f"***.***.***-{cpf_digits[-2:]}"
+
+        # TODO: substituir este token local por tokenização de um gateway real
+        # (o PAN e o CVV devem ir só ao provedor; aqui ficam last4, bandeira e validade).
+        local_token = uuid.uuid4().hex
+
+        with transaction.atomic():
+            user = super().save()
+            user.card_hash = ""
+            user.card_last4 = last4
+            user.card_brand = brand
+            user.card_holder_name = holder
+            user.card_expiry_month = expiry_month
+            user.card_expiry_year = expiry_year
+            user.save(
+                update_fields=[
+                    "card_hash",
+                    "card_last4",
+                    "card_brand",
+                    "card_holder_name",
+                    "card_expiry_month",
+                    "card_expiry_year",
+                ]
+            )
+            PaymentMethod.objects.create(
+                user=user,
+                token=local_token,
+                holder_name=holder,
+                card_last4=last4,
+                expiry_month=expiry_month,
+                expiry_year=expiry_year,
+                cpf_masked=cpf_masked,
+                plan=plan,
+            )
         return user
 
 
