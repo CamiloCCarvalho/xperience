@@ -155,6 +155,27 @@
     color: var(--color-text);
 }
 
+/*
+ * Erros de validação por campo (Django renderiza {{ field.errors }} como
+ * <ul class="errorlist"><li>mensagem</li></ul>). Cor vermelha calibrada para
+ * bom contraste no tema claro (fundo branco/cinza claríssimo). O override
+ * do tema escuro fica em .errorlist abaixo, junto dos demais [data-theme="dark"].
+ */
+.spaceon-config-page .config-field .errorlist {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    color: #b91c1c;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.spaceon-config-page .config-field .errorlist li {
+    margin: 0;
+    padding: 0;
+}
+
 .spaceon-config-page .config-field input,
 .spaceon-config-page .config-field select {
     width: 100%;
@@ -303,6 +324,11 @@
 [data-theme="dark"] .spaceon-config-page .config-field input,
 [data-theme="dark"] .spaceon-config-page .config-field select {
     background: #2b2f35;
+}
+
+/* Erros de validação por campo no tema escuro: vermelho claro para contraste sobre fundo cinza escuro. */
+[data-theme="dark"] .spaceon-config-page .config-field .errorlist {
+    color: #fca5a5;
 }
 
 [data-theme="dark"] .spaceon-config-page .input-group span {
@@ -653,12 +679,11 @@
 }
 
 /* Workspace gestor — sub-menu em abas (mesmo padrão admin-tt: cartão + faixa verde) */
-/* Largura: ~80% da área útil do <main> (antes limitado a 960px). */
+/* Largura alinhada ao .main-container do dashboard (90% / max-width 1380px). */
 .spaceon-config-page .admin-config-ws-main .admin-tt-stack {
-    width: 80%;
-    max-width: 100%;
+    width: 90%;
+    max-width: 1380px;
     margin: 0 auto;
-    padding: 0 12px;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
@@ -778,8 +803,7 @@
 
 @media (max-width: 720px) {
     .spaceon-config-page .admin-config-ws-main .admin-tt-stack {
-        width: 100%;
-        padding: 0 8px;
+        width: 90%;
     }
 
     .spaceon-config-page .admin-config-ws-main .admin-tt-tabs {

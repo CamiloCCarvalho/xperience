@@ -42,7 +42,7 @@
 
 .admin-spaceon-home .admin-tt-stack {
     width: 100%;
-    max-width: min(760px, 100%);
+    max-width: 100%;
     margin: 0 auto;
     display: flex;
     flex-direction: column;

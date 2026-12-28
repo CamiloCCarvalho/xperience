@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Avatar de empresa">
+  <rect width="128" height="128" rx="24" fill="#eaf7f0" />
+  <path d="M26 108V40a8 8 0 0 1 8-8h42a8 8 0 0 1 8 8v68H26z" fill="#2d815f" />
+  <path d="M84 108V56a8 8 0 0 1 8-8h10a8 8 0 0 1 8 8v52H84z" fill="#20664a" />
+  <rect x="38" y="44" width="10" height="10" fill="#eaf7f0" />
+  <rect x="56" y="44" width="10" height="10" fill="#eaf7f0" />
+  <rect x="38" y="62" width="10" height="10" fill="#eaf7f0" />
+  <rect x="56" y="62" width="10" height="10" fill="#eaf7f0" />
+  <rect x="52" y="84" width="12" height="24" fill="#eaf7f0" />
+  <rect x="92" y="62" width="10" height="10" fill="#eaf7f0" />
+  <rect x="92" y="80" width="10" height="10" fill="#eaf7f0" />
+</svg>

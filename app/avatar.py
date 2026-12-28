@@ -2,14 +2,16 @@ from __future__ import annotations
 
 from django.contrib import messages
 from django.http import HttpRequest
+from django.templatetags.static import static
 
 from app.models import User
-from utils.faker import fake_workspaces
 
 MAX_USER_AVATAR_BYTES = 2 * 1024 * 1024
 ALLOWED_USER_AVATAR_TYPES = frozenset(
     {"image/jpeg", "image/png", "image/webp", "image/gif"}
 )
+DEFAULT_USER_AVATAR_ICON = "xperience/icons/avatar-person.svg"
+DEFAULT_WORKSPACE_AVATAR_ICON = "xperience/icons/avatar-company.svg"
 
 
 def handle_user_avatar_upload(request: HttpRequest, user: User) -> None:
@@ -73,10 +75,10 @@ def remove_workspace_avatar(workspace) -> bool:
 def user_avatar_url(user: User) -> str:
     if user.is_authenticated and getattr(user, "avatar", None) and user.avatar.name:
         return user.avatar.url
-    return fake_workspaces.make_user_avatar()["user_avatar_url"]
+    return static(DEFAULT_USER_AVATAR_ICON)
 
 
 def workspace_avatar_url(workspace) -> str:
     if workspace.workspace_avatar and workspace.workspace_avatar.name:
         return workspace.workspace_avatar.url
-    return fake_workspaces.make_workspace()["workspace_avatar"]["url"]
+    return static(DEFAULT_WORKSPACE_AVATAR_ICON)
