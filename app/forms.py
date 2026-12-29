@@ -992,6 +992,22 @@ class FinancialEntryManualForm(forms.ModelForm):
                 Q(memberships__workspace=workspace) | Q(pk=workspace.owner_id)
             ).order_by("email").distinct()
 
+    def _post_clean(self):
+        # approval_status não entra no formulário; o ModelForm valida o modelo
+        # antes de save(), então a saída precisa chegar em PENDING já aqui.
+        if self._workspace is not None:
+            self.instance.workspace = self._workspace
+        flow_type = self.cleaned_data.get("flow_type")
+        if flow_type == FinancialEntry.FlowType.INFLOW:
+            self.instance.approval_status = FinancialEntry.ApprovalStatus.NOT_REQUIRED
+        elif flow_type == FinancialEntry.FlowType.OUTFLOW:
+            self.instance.approval_status = FinancialEntry.ApprovalStatus.PENDING
+            self.instance.approved_by = None
+            self.instance.approved_at = None
+            self.instance.rejected_by = None
+            self.instance.rejected_at = None
+        super()._post_clean()
+
     def save(
         self,
         commit=True,

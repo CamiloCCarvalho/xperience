@@ -22,6 +22,7 @@ from app.models import (
     Department,
     EmployeeProfile,
     FinancialEntry,
+    JobHistory,
     JobRole,
     Membership,
     MuralStatusOption,
@@ -108,7 +109,8 @@ class TimerDomainTests(TestCase):
         )
 
     def test_start_then_stop(self):
-        entry = start_timer(self.member, self.ws)
+        started = timezone.make_aware(datetime.combine(date(2026, 6, 15), time(10, 0)))
+        entry = start_timer(self.member, self.ws, started_at=started)
         self.assertEqual(entry.status, TimeEntry.Status.DRAFT)
         self.assertEqual(entry.entry_mode, TimeEntry.EntryMode.TIMER)
 
@@ -226,8 +228,12 @@ class TimerHttpTests(TestCase):
         r = self.client.get(reverse("user-time-entry-timer-draft"))
         self.assertTrue(r.json()["active"])
 
-        started = TimeEntry.objects.get(pk=eid).timer_started_at
-        assert started is not None
+        started = timezone.make_aware(datetime.combine(date(2026, 6, 15), time(10, 0)))
+        TimeEntry.objects.filter(pk=eid).update(
+            timer_started_at=started,
+            date=started.date(),
+            start_time=time(10, 0),
+        )
         stop_at = (started + timezone.timedelta(minutes=30)).isoformat()
         r = self.client.post(
             reverse("user-time-entry-timer-stop"),
@@ -254,8 +260,12 @@ class TimerHttpTests(TestCase):
         )
         self.assertEqual(r.status_code, 201)
         eid = r.json()["entry"]["id"]
-        started = TimeEntry.objects.get(pk=eid).timer_started_at
-        assert started is not None
+        started = timezone.make_aware(datetime.combine(date(2026, 6, 15), time(10, 0)))
+        TimeEntry.objects.filter(pk=eid).update(
+            timer_started_at=started,
+            date=started.date(),
+            start_time=time(10, 0),
+        )
         stop_at = (started + timezone.timedelta(minutes=30)).isoformat()
         r = self.client.post(
             reverse("user-time-entry-timer-stop"),
@@ -481,9 +491,8 @@ class ManualTimeEntryApiTests(TestCase):
         self.assertEqual(r2.status_code, 403)
 
     def test_manual_update_rejects_timer_saved(self):
-        e = start_timer(self.member, self.ws)
-        started = e.timer_started_at
-        assert started is not None
+        started = timezone.make_aware(datetime.combine(date(2026, 6, 15), time(10, 0)))
+        e = start_timer(self.member, self.ws, started_at=started)
         stop_at = started + timezone.timedelta(hours=1)
         stop_timer(self.member, self.ws, entry_id=e.pk, stopped_at=stop_at)
         e.refresh_from_db()
@@ -603,9 +612,8 @@ class TimerCompleteFieldsHttpTests(TestCase):
         s.save()
 
     def test_timer_complete_updates_description(self):
-        e = start_timer(self.member, self.ws)
-        started = e.timer_started_at
-        assert started is not None
+        started = timezone.make_aware(datetime.combine(date(2026, 6, 15), time(10, 0)))
+        e = start_timer(self.member, self.ws, started_at=started)
         stop_at = started + timezone.timedelta(minutes=5)
         stop_timer(self.member, self.ws, entry_id=e.pk, stopped_at=stop_at)
         e.refresh_from_db()
@@ -2048,6 +2056,12 @@ class CompensationPayCalculationTests(TestCase):
         entry = self._saved_entry(date=date(2026, 8, 5), hours=Decimal("2"))
         fin = FinancialEntry.objects.get(time_entry=entry, entry_kind=FinancialEntry.EntryKind.TIME_ENTRY_COST)
         self.assertEqual(fin.amount, entry.pay_amount_snapshot)
+        # Estorno só é gerado para custo já aprovado; pendente não entra no saldo.
+        fin.approval_status = FinancialEntry.ApprovalStatus.APPROVED
+        fin.approved_by = self.owner
+        fin.approved_at = timezone.now()
+        fin.updated_by = self.owner
+        fin.save()
         entry.delete(financial_actor=self.owner)
         rev = FinancialEntry.objects.get(reversal_of=fin)
         self.assertEqual(rev.amount, fin.amount)
