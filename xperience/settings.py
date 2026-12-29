@@ -10,22 +10,59 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
+import os
+import secrets
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
+def _env_flag(name: str, default: bool) -> bool:
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _csv_env(name: str) -> list[str]:
+    raw = os.environ.get(name, "")
+    return [item.strip() for item in raw.split(",") if item.strip()]
+
+
+def _load_secret_key() -> str:
+    """Lê SECRET_KEY do ambiente ou persiste uma chave local fora do git."""
+    from_env = os.environ.get("SECRET_KEY", "").strip()
+    if from_env:
+        return from_env
+
+    key_path = BASE_DIR / ".dev" / "django_secret_key"
+    try:
+        if key_path.is_file():
+            stored = key_path.read_text(encoding="utf-8").strip()
+            if stored:
+                return stored
+        key_path.parent.mkdir(parents=True, exist_ok=True)
+        generated = secrets.token_urlsafe(50)
+        key_path.write_text(generated, encoding="utf-8")
+        os.chmod(key_path, 0o600)
+        return generated
+    except OSError:
+        return secrets.token_urlsafe(50)
+
+
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = "django-insecure-3bq)qn-3t_6kswc7c6s1h%x!ry56skdjt4c4@=ku)_$+pr)$cj"
+SECRET_KEY = _load_secret_key()
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# Local continua com DEBUG ligado; no host publicado use DJANGO_DEBUG=false.
+DEBUG = _env_flag("DJANGO_DEBUG", True)
 
-ALLOWED_HOSTS: list[str] = ["192.168.1.5", "127.0.0.1"]
+_allowed_hosts = _csv_env("DJANGO_ALLOWED_HOSTS")
+ALLOWED_HOSTS: list[str] = _allowed_hosts or ["192.168.1.5", "127.0.0.1"]
+
+CSRF_TRUSTED_ORIGINS: list[str] = _csv_env("DJANGO_CSRF_TRUSTED_ORIGINS")
 
 
 # Application definition

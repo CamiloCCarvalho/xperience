@@ -229,3 +229,32 @@ class RegisterAdminPlanTests(TestCase):
         self.assertEqual(user.platform_role, User.PlatformRole.ADMIN)
         self.assertEqual(PaymentMethod.objects.filter(user=user).count(), 0)
         self.assertEqual(user.card_hash, "")
+
+
+class LoginNextRedirectTests(TestCase):
+    def setUp(self):
+        self.password = VALID_PASSWORD
+        self.user = User.objects.create_user(
+            email="login.admin@example.com",
+            password=self.password,
+            first_name="Login",
+            platform_role=User.PlatformRole.ADMIN,
+        )
+
+    def test_login_rejects_external_next_url(self):
+        response = self.client.post(
+            reverse("public-login") + "?next=https://evil.example/phish",
+            {"email": self.user.email, "password": self.password},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertNotIn("evil.example", response["Location"])
+        self.assertEqual(response["Location"], reverse("admin-workspaces"))
+
+    def test_login_allows_internal_next_url(self):
+        next_path = reverse("admin-workspaces")
+        response = self.client.post(
+            reverse("public-login") + f"?next={next_path}",
+            {"email": self.user.email, "password": self.password},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], next_path)

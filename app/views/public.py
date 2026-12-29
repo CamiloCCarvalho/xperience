@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth import authenticate
 from django.shortcuts import redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
 
 from app.content.home import data_page_home
 from app.forms import AdminPlanRegisterForm, AdminRegisterForm, LoginForm
@@ -19,6 +20,17 @@ def _post_login_redirect(request, user: User):
     if user.platform_role == User.PlatformRole.ADMIN:
         return redirect("admin-workspaces")
     return member_redirect_after_login(request, user)
+
+
+def _safe_next_redirect(request, user: User):
+    next_url = (request.GET.get("next") or request.POST.get("next") or "").strip()
+    if next_url and url_has_allowed_host_and_scheme(
+        next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return redirect(next_url)
+    return _post_login_redirect(request, user)
 
 
 def home(request):
@@ -45,10 +57,7 @@ def home(request):
                 user = authenticate(request, email=email, password=password)
                 if user is not None:
                     login(request, user)
-                    next_url = request.GET.get("next")
-                    if next_url:
-                        return redirect(next_url)
-                    return _post_login_redirect(request, user)
+                    return _safe_next_redirect(request, user)
                 login_form.add_error(None, "Email ou senha inválidos.")
         elif form_kind == "register":
             register_form = AdminRegisterForm(request.POST, prefix="register")
@@ -108,10 +117,7 @@ def login_view(request):
             user = authenticate(request, email=email, password=password)
             if user is not None:
                 login(request, user)
-                next_url = request.GET.get("next")
-                if next_url:
-                    return redirect(next_url)
-                return _post_login_redirect(request, user)
+                return _safe_next_redirect(request, user)
             form.add_error(None, "Email ou senha inválidos.")
     else:
         form = LoginForm()
