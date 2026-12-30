@@ -64,6 +64,7 @@ urlpatterns = [
     path("solutions/", public.solution, name="public-solutions"),
     path("resources/", public.resources, name="public-resources"),
     path("prices/", public.prices, name="public-prices"),
+    path("termos/", public.terms, name="public-terms"),
     path("contact/", public.contact, name="public-contact"),
     path("about/", public.about, name="public-about"),
 

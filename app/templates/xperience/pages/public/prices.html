@@ -1,7 +1,32 @@
-<!-- public prices page -->
 {% extends "global/public/public_page.html" %}
+{% load static %}
+{% block title %}Planos{% endblock title %}
 {% block public_page_content %}
+<link rel="stylesheet" href="{% static 'xperience/css/public_pages.css' %}">
 {% include "xperience/partials/public/header.html" %}
-{% include "xperience/partials/public/prices.html" %}
+<main class="main">
+    <div class="main-container">
+        <div class="public-info-page">
+            <header class="public-info-hero">
+                <h1>Planos</h1>
+                <p>Os valores abaixo vêm dos planos cadastrados. A contratação é feita na criação da conta de administrador.</p>
+            </header>
+            {% if plans %}
+            <div class="public-plan-grid">
+                {% for plan in plans %}
+                <article class="auth-panel public-plan-card" data-plan="{{ plan.code }}">
+                    <h2>{{ plan.name }}</h2>
+                    <p class="public-plan-price">{{ plan.price_label }}/mês</p>
+                    <a class="btn-primary" href="{% url 'public-register-admin-plan' %}">Criar conta</a>
+                </article>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="public-info-note">Nenhum plano ativo está cadastrado no momento.</p>
+            {% endif %}
+            <p class="public-info-note" style="margin-top: 18px;">O cadastro registra o plano escolhido e os dados do cartão. A cobrança por um gateway de pagamento ainda não faz parte deste fluxo.</p>
+        </div>
+    </div>
+</main>
 {% include "xperience/partials/public/footer.html" %}
 {% endblock public_page_content %}

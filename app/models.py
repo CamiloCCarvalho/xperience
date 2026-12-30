@@ -1908,3 +1908,25 @@ class PaymentMethod(models.Model):
     def __str__(self):
         last4 = self.card_last4 or "----"
         return f"{self.user.email} ****{last4}"
+
+
+class SubscriptionPlan(models.Model):
+    """Plano comercial exibido no cadastro e na página pública de planos."""
+
+    code = models.SlugField(max_length=50, unique=True)
+    name = models.CharField(max_length=80)
+    monthly_price = models.DecimalField(
+        max_digits=8,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+    is_active = models.BooleanField(default=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "name"]
+        verbose_name = "Plano"
+        verbose_name_plural = "Planos"
+
+    def __str__(self):
+        return self.name

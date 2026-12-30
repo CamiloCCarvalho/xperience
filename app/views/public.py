@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth import authenticate
@@ -6,7 +8,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 
 from app.content.home import data_page_home
 from app.forms import AdminPlanRegisterForm, AdminRegisterForm, LoginForm
-from app.models import User
+from app.models import SubscriptionPlan, User
 from app.workspace_session import (
     clear_admin_workspace,
     clear_member_workspace,
@@ -136,6 +138,12 @@ def logout_view(request):
     return redirect("public-home")
 
 
+def _format_brl(amount: Decimal) -> str:
+    quantized = amount.quantize(Decimal("0.01"))
+    reais, cents = f"{quantized:.2f}".split(".")
+    return f"R$ {reais},{cents}"
+
+
 def plataform(request):
     return render(request, page_public + "plataform.html")
 
@@ -149,7 +157,19 @@ def resources(request):
 
 
 def prices(request):
-    return render(request, page_public + "prices.html")
+    plans = [
+        {
+            "code": plan.code,
+            "name": plan.name,
+            "price_label": _format_brl(plan.monthly_price),
+        }
+        for plan in SubscriptionPlan.objects.filter(is_active=True)
+    ]
+    return render(request, page_public + "prices.html", {"plans": plans})
+
+
+def terms(request):
+    return render(request, page_public + "terms.html")
 
 
 def contact(request):

@@ -566,14 +566,32 @@ html:has(body.user-spaceon-home-page:not([data-theme="dark"])) {
 }
 
 .home-page .footer {
-    height: 60px;
+    height: auto;
+    min-height: 60px;
     justify-content: center;
     background-color: #141b28;
     border-top: 1px solid rgba(255, 255, 255, 0.05);
+    padding: 12px 0;
 }
 
 .home-page .footer-container {
     justify-content: center;
+    align-items: center;
+    gap: 8px 18px;
+    flex-wrap: wrap;
+}
+
+.home-page .footer-links {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.home-page .footer-links a {
+    color: #67da9d;
+    font-size: 13px;
+    text-decoration: none;
 }
 
 .home-page .footer-container p {
@@ -703,6 +721,10 @@ html:has(body.user-spaceon-home-page:not([data-theme="dark"])) {
 
 .home-page:not([data-theme="dark"]) .footer-container p {
     color: rgba(55, 65, 81, 0.68);
+}
+
+.home-page:not([data-theme="dark"]) .footer-links a {
+    color: #1e7a46;
 }
 
 @media (max-width: 990px) {

@@ -1,7 +1,36 @@
-<!-- public solutions page -->
 {% extends "global/public/public_page.html" %}
+{% load static %}
+{% block title %}Soluções{% endblock title %}
 {% block public_page_content %}
+<link rel="stylesheet" href="{% static 'xperience/css/public_pages.css' %}">
 {% include "xperience/partials/public/header.html" %}
-{% include "xperience/partials/public/solutions.html" %}
+<main class="main">
+    <div class="main-container">
+        <div class="public-info-page">
+            <header class="public-info-hero">
+                <h1>Soluções</h1>
+                <p>O Xperience atende rotinas que já existem no sistema: registrar horas, organizar a equipe e ligar esse trabalho a clientes, projetos e custos.</p>
+            </header>
+            <div class="public-info-grid">
+                <article class="auth-panel public-info-card">
+                    <h2>Registrar a jornada</h2>
+                    <p>O membro aponta horas por duração, por intervalo de início e fim, ou pelo cronômetro. O cronômetro não atravessa a meia-noite. Também é possível marcar hora extra e classificar o apontamento como interno, externo, deslocamento ou home office.</p>
+                </article>
+                <article class="auth-panel public-info-card">
+                    <h2>Organizar a equipe</h2>
+                    <p>Departamentos definem o modo de apontamento e permissões de edição e exclusão. Expedientes registram dias de trabalho e horas previstas. Cargos e histórico de cargo acompanham o vínculo do colaborador.</p>
+                </article>
+                <article class="auth-panel public-info-card">
+                    <h2>Ligar horas a clientes e projetos</h2>
+                    <p>Clientes, projetos e tarefas podem entrar no apontamento, conforme o template do workspace. O acesso de cada membro a clientes e projetos é configurado pelo administrador.</p>
+                </article>
+                <article class="auth-panel public-info-card">
+                    <h2>Acompanhar custo e caixa</h2>
+                    <p>Apontamentos salvos geram custo a partir da remuneração vigente, mensal ou por hora. O financeiro registra entradas e saídas, com aprovação das saídas, estorno quando um apontamento aprovado é excluído, e metas de valor mínimo.</p>
+                </article>
+            </div>
+        </div>
+    </div>
+</main>
 {% include "xperience/partials/public/footer.html" %}
 {% endblock public_page_content %}

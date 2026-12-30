@@ -1,7 +1,69 @@
-<!-- public resources page -->
 {% extends "global/public/public_page.html" %}
+{% load static %}
+{% block title %}Recursos{% endblock title %}
 {% block public_page_content %}
+<link rel="stylesheet" href="{% static 'xperience/css/public_pages.css' %}">
 {% include "xperience/partials/public/header.html" %}
-{% include "xperience/partials/public/resources.html" %}
+<main class="main">
+    <div class="main-container">
+        <div class="public-info-page">
+            <header class="public-info-hero">
+                <h1>Recursos</h1>
+                <p>Lista do que o sistema já oferece hoje, na área do gestor e na área do membro.</p>
+            </header>
+            <div class="public-info-grid">
+                <article class="auth-panel public-info-card">
+                    <h2>Apontamentos e cronômetro</h2>
+                    <ul>
+                        <li>Lançamento manual por duração ou intervalo</li>
+                        <li>Cronômetro com início, encerramento e conclusão dos campos</li>
+                        <li>Templates que ligam ou desligam cliente, projeto, tarefa, tipo e descrição</li>
+                        <li>Consulta do mês e do dia</li>
+                    </ul>
+                </article>
+                <article class="auth-panel public-info-card">
+                    <h2>Departamentos e escalas</h2>
+                    <ul>
+                        <li>Departamentos com modo de apontamento</li>
+                        <li>Expedientes com dias da semana e horas previstas</li>
+                        <li>Departamento principal por membro</li>
+                    </ul>
+                </article>
+                <article class="auth-panel public-info-card">
+                    <h2>Pessoas e remuneração</h2>
+                    <ul>
+                        <li>Vínculo empregatício no workspace</li>
+                        <li>Cargos e histórico de cargo</li>
+                        <li>Remuneração mensal ou por hora, com vigência</li>
+                    </ul>
+                </article>
+                <article class="auth-panel public-info-card">
+                    <h2>Mural</h2>
+                    <ul>
+                        <li>Quadro com colunas, cartões, status e cores</li>
+                        <li>Faixa pública e quadro privado</li>
+                        <li>O gestor pode travar a faixa de membros</li>
+                    </ul>
+                </article>
+                <article class="auth-panel public-info-card">
+                    <h2>Dashboard</h2>
+                    <ul>
+                        <li>Visão do gestor por período</li>
+                        <li>Saldo e totais de entradas e saídas quando há lançamentos</li>
+                    </ul>
+                </article>
+                <article class="auth-panel public-info-card">
+                    <h2>Financeiro</h2>
+                    <ul>
+                        <li>Lançamentos manuais de entrada e saída</li>
+                        <li>Saídas passam por aprovação antes de entrar no saldo</li>
+                        <li>Custo automático do apontamento e estorno após aprovação</li>
+                        <li>Metas financeiras por workspace, cliente ou projeto</li>
+                    </ul>
+                </article>
+            </div>
+        </div>
+    </div>
+</main>
 {% include "xperience/partials/public/footer.html" %}
 {% endblock public_page_content %}

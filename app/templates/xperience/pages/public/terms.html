@@ -1,0 +1,50 @@
+{% extends "global/public/public_page.html" %}
+{% load static %}
+{% block title %}Termos e privacidade{% endblock title %}
+{% block public_page_content %}
+<link rel="stylesheet" href="{% static 'xperience/css/public_pages.css' %}">
+{% include "xperience/partials/public/header.html" %}
+<main class="main">
+    <div class="main-container">
+        <div class="public-info-page">
+            <header class="public-info-hero">
+                <h1>Termos de uso e privacidade</h1>
+            </header>
+            <article class="auth-panel public-terms">
+                <p class="public-terms-draft" role="note">Rascunho. Este texto é apenas uma estrutura provisória e precisa ser revisado por um advogado antes de valer como termos ou política de privacidade. Não use esta página como documento jurídico final.</p>
+
+                <section id="uso">
+                    <h2>Uso da plataforma</h2>
+                    <p>Espaço reservado para descrever quem pode criar conta, como administradores e membros usam os workspaces e quais usos não são permitidos.</p>
+                    <ul>
+                        <li>Contas de administrador e de membro</li>
+                        <li>Responsabilidade sobre os dados lançados no workspace</li>
+                        <li>Uso aceitável do apontamento, do mural e do financeiro</li>
+                    </ul>
+                </section>
+
+                <section id="privacidade">
+                    <h2>Privacidade e LGPD</h2>
+                    <p>Espaço reservado para a política de privacidade. O sistema guarda dados de conta, vínculos, apontamentos, remuneração e registros financeiros do workspace. O texto definitivo deve dizer quais dados são tratados, para quê, por quanto tempo e como o titular exerce os direitos previstos na LGPD.</p>
+                    <ul>
+                        <li>Dados de cadastro e de acesso</li>
+                        <li>Dados operacionais do workspace</li>
+                        <li>Pedidos de acesso, correção e exclusão</li>
+                    </ul>
+                </section>
+
+                <section id="pagamentos">
+                    <h2>Pagamentos</h2>
+                    <p>Espaço reservado para as regras de cobrança. Hoje o cadastro de administrador permite escolher um plano e informar dados do cartão. O texto final deve descrever preço, periodicidade, o que é armazenado e o que ainda depende de um gateway.</p>
+                </section>
+
+                <section id="cancelamento">
+                    <h2>Cancelamento</h2>
+                    <p>Espaço reservado para explicar como encerrar a conta ou o plano, o que acontece com os dados do workspace e em quais casos há reembolso. Nada disso está definido neste rascunho.</p>
+                </section>
+            </article>
+        </div>
+    </div>
+</main>
+{% include "xperience/partials/public/footer.html" %}
+{% endblock public_page_content %}

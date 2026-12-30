@@ -1,7 +1,37 @@
-<!-- public plataform page -->
 {% extends "global/public/public_page.html" %}
+{% load static %}
+{% block title %}Plataforma{% endblock title %}
 {% block public_page_content %}
+<link rel="stylesheet" href="{% static 'xperience/css/public_pages.css' %}">
 {% include "xperience/partials/public/header.html" %}
-{% include "xperience/partials/public/plataform.html" %}
+<main class="main">
+    <div class="main-container">
+        <div class="public-info-page">
+            <header class="public-info-hero">
+                <h1>Plataforma</h1>
+                <p>O Xperience reúne, em cada workspace, o apontamento de horas, a organização da equipe e o acompanhamento financeiro da operação.</p>
+            </header>
+            <div class="public-info-grid">
+                <article class="auth-panel public-info-card">
+                    <h2>Workspaces</h2>
+                    <p>Cada empresa trabalha no próprio workspace. O administrador cria o espaço, inclui membros e define clientes, projetos e tarefas. O membro escolhe o workspace quando tem mais de um vínculo.</p>
+                </article>
+                <article class="auth-panel public-info-card">
+                    <h2>Dois perfis de acesso</h2>
+                    <p>O administrador da plataforma gerencia workspaces, pessoas e configurações. O membro registra o próprio trabalho, consulta o mural e acompanha a área dele.</p>
+                </article>
+                <article class="auth-panel public-info-card">
+                    <h2>Operação do dia a dia</h2>
+                    <p>Departamentos, expedientes, cargos, vínculos e remuneração ficam na configuração do workspace. Os apontamentos usam o modo definido no departamento: duração, intervalo ou cronômetro.</p>
+                </article>
+                <article class="auth-panel public-info-card">
+                    <h2>Acompanhamento</h2>
+                    <p>O painel do gestor mostra o período escolhido, inclusive saldo e movimento financeiro quando há lançamentos. O mural organiza cartões em colunas públicas e privadas.</p>
+                </article>
+            </div>
+            <p class="public-info-cta"><a class="btn-primary" href="{% url 'public-prices' %}">Ver planos</a></p>
+        </div>
+    </div>
+</main>
 {% include "xperience/partials/public/footer.html" %}
 {% endblock public_page_content %}
