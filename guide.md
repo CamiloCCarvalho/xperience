@@ -21,11 +21,17 @@
   - [15] Correção do fluxo de cadastro de administradores
 
 # WIP
-  - [12] Ajustar CSS de telas public/admin (Camilo) 2h
   - [13] Criar nova tela de cadastro de admin sendo liberada apenas com o Pagamento - 4h
   -
 
 # Finished (with Hours)
+  - [12] Ajustar CSS de telas public/admin (Camilo) ~2h
+    - Tokens `--xp-*` em `base_static/global/css/global_style.css` para a paleta pública, hover verde, raios, espaços e larguras. Telas públicas e autenticadas passam a consumir esses tokens e `--green-*` / `--color-*`.
+    - Cadastro com plano: radio e checkbox deixam de herdar o estilo de campo de texto. O preço do plano fica em uma linha e o radio volta ao tamanho compacto.
+    - Item ativo do menu usa a classe `active`. Abas da home admin e da configuração do workspace quebram linha até 720px, para nenhuma aba ficar fora da tela.
+    - Padrão visual formalizado em `docs/design-system.md` e na skill `.cursor/skills/xperience-ui/SKILL.md`.
+    - Conteúdo das páginas, preços e bullets de exemplo do cadastro, gateway de pagamento e restrição de cadastro admin não foram alterados.
+
   - [14] Controle de sessão e navegação por tipo de usuário (ADMIN) (Asce) ~1h
     - Logo do header admin (admin_brand.html) passou a apontar para 'admin-workspaces' ao invés de 'public-home'.
       Resultado: clicar na logo dentro da área /user_admin/* mantém o admin no painel dele.

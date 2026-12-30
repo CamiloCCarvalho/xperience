@@ -168,7 +168,7 @@ body:not([data-theme="dark"]) .header-user-avatar {
 }
 
 .workspaces-page .workspace-selector-header h1 {
-    color: #eef4ff;
+    color: var(--xp-public-title);
     font-size: clamp(1.45rem, 3.2vw, 1.95rem);
     font-weight: 700;
     line-height: 1.22;
@@ -243,7 +243,7 @@ body:not([data-theme="dark"]) .header-user-avatar {
 .workspaces-page .workspace-card:hover {
     background: rgba(39, 174, 96, 0.11); /* subtle glass and green hint on hover */
     border: 1.5px solid rgba(39, 174, 96, 0.5); /* more pronounced green border */
-    box-shadow: 0 20px 40px 0 rgba(0, 0, 0, 0.22), 0 0 0 4px var(--green-light, #27ae60);
+    box-shadow: 0 20px 40px 0 rgba(0, 0, 0, 0.22), 0 0 0 4px var(--green-light);
     transform: translateY(-6px);
 }
 
@@ -310,7 +310,7 @@ body:not([data-theme="dark"]) .header-user-avatar {
     height: 46px;
     border-radius: 8px;
     border: 0;
-    background-color: #27ae60;
+    background-color: var(--green-light);
     color: #ffffff;
     font-size: 18px;
     font-weight: 700;
@@ -323,7 +323,7 @@ body:not([data-theme="dark"]) .header-user-avatar {
 }
 
 .workspaces-page .workspace-create-btn:hover {
-    background-color: #2bc66c;
+    background-color: var(--xp-green-hover);
     transform: translateY(-1px);
 }
 
@@ -465,12 +465,12 @@ body:not([data-theme="dark"]) .header-user-menu__theme-row {
 .header-user-menu__theme-toggle .icon-theme {
     margin-right: 0;
     font-size: 28px;
-    color: var(--green-light, #27ae60);
+    color: var(--green-light);
     transition: color 0.15s ease, transform 0.15s ease;
 }
 
 body:not([data-theme="dark"]) .header-user-menu__theme-toggle .icon-theme {
-    color: var(--green-dark, #219150);
+    color: var(--green-dark);
 }
 
 .header-user-menu__theme-toggle:hover .icon-theme,
@@ -479,7 +479,7 @@ body:not([data-theme="dark"]) .header-user-menu__theme-toggle .icon-theme {
 }
 
 .header-user-menu__theme-toggle:focus-visible {
-    outline: 2px solid color-mix(in srgb, var(--green-light, #27ae60) 55%, transparent);
+    outline: 2px solid color-mix(in srgb, var(--green-light) 55%, transparent);
     outline-offset: 2px;
     border-radius: 6px;
 }
@@ -506,7 +506,7 @@ body:not([data-theme="dark"]) .header-user-menu__theme-toggle .icon-theme {
 }
 
 .header-user-menu__summary:focus-visible {
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--green-light, #27ae60) 65%, transparent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--green-light) 65%, transparent);
 }
 
 .header-user-menu__workspace-slot {

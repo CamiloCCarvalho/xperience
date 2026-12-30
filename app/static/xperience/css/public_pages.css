@@ -1,7 +1,7 @@
 /* Páginas públicas de conteúdo. Não altera home, login nem cadastro. */
 
 .public-info-page {
-    width: min(1080px, 100%);
+    width: min(var(--xp-page-max), 100%);
     margin: 0 auto;
     padding: 36px 0 48px;
 }
@@ -13,7 +13,7 @@
 
 .public-info-hero h1 {
     margin: 0 0 12px;
-    color: #eef4ff;
+    color: var(--xp-public-title);
     font-size: 38px;
     letter-spacing: 0.2px;
 }
@@ -23,7 +23,7 @@
 .public-info-card li,
 .public-terms p,
 .public-terms li {
-    color: rgba(219, 229, 243, 0.82);
+    color: var(--xp-public-text);
     font-size: 15px;
     line-height: 1.55;
 }
@@ -50,7 +50,7 @@
 .public-info-page .auth-panel h2,
 .public-info-page .public-terms h2 {
     margin: 0 0 10px;
-    color: #eef4ff;
+    color: var(--xp-public-title);
     font-size: 22px;
     text-align: left;
     letter-spacing: 0;
@@ -94,7 +94,7 @@
 
 .public-plan-price {
     margin: 8px 0 18px;
-    color: #67da9d;
+    color: var(--xp-link);
     font-size: 28px;
     font-weight: 700;
 }
@@ -120,9 +120,9 @@
     margin: 0 0 18px;
     padding: 14px 16px;
     border: 1px solid rgba(103, 218, 157, 0.45);
-    border-radius: 10px;
+    border-radius: var(--xp-radius-md);
     background: rgba(39, 174, 96, 0.12);
-    color: #eef4ff;
+    color: var(--xp-public-title);
     font-size: 14px;
     line-height: 1.5;
 }
@@ -142,7 +142,7 @@
 body.public-landing-page:not([data-theme="dark"]) .public-info-hero h1,
 body.public-landing-page:not([data-theme="dark"]) .public-info-page .auth-panel h2,
 body.public-landing-page:not([data-theme="dark"]) .public-info-page .public-terms h2 {
-    color: #1f2937;
+    color: var(--xp-public-title);
 }
 
 body.public-landing-page:not([data-theme="dark"]) .public-info-hero p,
@@ -150,12 +150,12 @@ body.public-landing-page:not([data-theme="dark"]) .public-info-card p,
 body.public-landing-page:not([data-theme="dark"]) .public-info-card li,
 body.public-landing-page:not([data-theme="dark"]) .public-terms p,
 body.public-landing-page:not([data-theme="dark"]) .public-terms li {
-    color: #374151;
+    color: var(--xp-public-text);
 }
 
 body.public-landing-page:not([data-theme="dark"]) .public-info-note,
 body.public-landing-page:not([data-theme="dark"]) .public-terms-draft {
-    color: #1f2937;
+    color: var(--xp-public-title);
     background: rgba(39, 174, 96, 0.1);
 }
 

@@ -807,16 +807,14 @@
     }
 
     .spaceon-config-page .admin-config-ws-main .admin-tt-tabs {
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-        scrollbar-width: thin;
+        flex-wrap: wrap;
+        overflow: visible;
         gap: 0;
         padding-bottom: 2px;
     }
 
     .spaceon-config-page .admin-config-ws-main .admin-tt-tab {
-        flex: 0 0 auto;
+        flex: 0 1 auto;
         padding: 0.55rem 0.75rem;
         font-size: 0.8125rem;
     }

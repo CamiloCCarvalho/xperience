@@ -115,6 +115,73 @@
     --dots-gap-soft: 72px;
 }
 
+/*
+ * Tokens de layout e superfícies do Xperience.
+ * Tema claro em :root / [data-theme="light"]; tema escuro em [data-theme="dark"].
+ * A landing pública usa a paleta --xp-public-*; a área autenticada usa --color-* e --green-*.
+ */
+:root,
+[data-theme="light"] {
+    --xp-green-hover: #2bc66c;
+    --xp-on-accent: #ffffff;
+    --xp-link: #1e8d4f;
+    --xp-link-footer: #1e7a46;
+    --xp-public-chrome: #f8f8f7;
+    --xp-public-canvas: #ebebeb;
+    --xp-public-title: #1f2937;
+    --xp-public-text: #374151;
+    --xp-public-muted: rgba(55, 65, 81, 0.78);
+    --xp-public-card-from: #ffffff;
+    --xp-public-card-to: #eef2f9;
+    --xp-public-card-border: rgba(28, 28, 28, 0.12);
+    --xp-public-card-solid: #ffffff;
+    --xp-workspace-card-from: #ffffff;
+    --xp-workspace-card-to: #f5f8fd;
+    --xp-radius-sm: 8px;
+    --xp-radius-md: 10px;
+    --xp-radius-lg: 14px;
+    --xp-header-height: 72px;
+    --xp-space-xs: 8px;
+    --xp-space-sm: 12px;
+    --xp-space-md: 16px;
+    --xp-space-lg: 24px;
+    --xp-space-xl: 36px;
+    --xp-content-max: 1280px;
+    --xp-page-max: 1080px;
+    --xp-admin-max: 1380px;
+}
+
+[data-theme="dark"],
+html:has(body[data-theme="dark"]) {
+    --xp-green-hover: #2bc66c;
+    --xp-on-accent: #ffffff;
+    --xp-link: #67da9d;
+    --xp-link-footer: #67da9d;
+    --xp-public-chrome: #141b28;
+    --xp-public-canvas: #111827;
+    --xp-public-title: #eef4ff;
+    --xp-public-text: rgba(219, 229, 243, 0.82);
+    --xp-public-muted: rgba(219, 229, 243, 0.7);
+    --xp-public-card-from: #1f2c40;
+    --xp-public-card-to: #041a39;
+    --xp-public-card-border: rgba(255, 255, 255, 0.08);
+    --xp-public-card-solid: #1f2c40;
+    --xp-workspace-card-from: #1d2a3d;
+    --xp-workspace-card-to: #1a2638;
+    --xp-radius-sm: 8px;
+    --xp-radius-md: 10px;
+    --xp-radius-lg: 14px;
+    --xp-header-height: 72px;
+    --xp-space-xs: 8px;
+    --xp-space-sm: 12px;
+    --xp-space-md: 16px;
+    --xp-space-lg: 24px;
+    --xp-space-xl: 36px;
+    --xp-content-max: 1280px;
+    --xp-page-max: 1080px;
+    --xp-admin-max: 1380px;
+}
+
 /* Exemplo de uso: */
 
 body {
@@ -134,6 +201,8 @@ body {
 html:has(body[data-theme="dark"]) {
     --color-bg-primary: #242729;
     --color-bg-secondary: #303336;
+    --green-light: #27ae60;
+    --green-dark: #219150;
 }
 
 /*
