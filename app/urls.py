@@ -1,5 +1,11 @@
 from django.urls import path
 from app.views import admin, public, time_entry, user
+from app.views.password_reset import (
+    PublicPasswordResetCompleteView,
+    PublicPasswordResetConfirmView,
+    PublicPasswordResetDoneView,
+    PublicPasswordResetView,
+)
 from app.views.mural_admin import (
     mural_admin_card_copy_to_private,
     mural_admin_card_create,
@@ -42,6 +48,18 @@ urlpatterns = [
     path("register-admin-plan/", public.register_admin_plan, name="public-register-admin-plan"),
     path("login/", public.login_view, name="public-login"),
     path("logout/", public.logout_view, name="public-logout"),
+    path("password-reset/", PublicPasswordResetView.as_view(), name="password_reset"),
+    path("password-reset/done/", PublicPasswordResetDoneView.as_view(), name="password_reset_done"),
+    path(
+        "password-reset/<uidb64>/<token>/",
+        PublicPasswordResetConfirmView.as_view(),
+        name="password_reset_confirm",
+    ),
+    path(
+        "password-reset/complete/",
+        PublicPasswordResetCompleteView.as_view(),
+        name="password_reset_complete",
+    ),
     path("plataform/", public.plataform, name="public-plataform"),
     path("solutions/", public.solution, name="public-solutions"),
     path("resources/", public.resources, name="public-resources"),

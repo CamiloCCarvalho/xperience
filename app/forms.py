@@ -4,6 +4,7 @@ from decimal import Decimal, InvalidOperation
 from typing import cast
 
 from django import forms
+from django.contrib.auth.forms import PasswordResetForm, SetPasswordForm
 from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
 from django.db.models import Q
@@ -332,6 +333,23 @@ class LoginForm(forms.Form):
             render_value=False,
         ),
     )
+
+
+class PasswordResetRequestForm(PasswordResetForm):
+    email = forms.EmailField(
+        label="Email",
+        max_length=254,
+        widget=forms.EmailInput(attrs=_auth_email_attrs),
+    )
+
+
+class PasswordResetSetForm(SetPasswordForm):
+    def __init__(self, user, *args, **kwargs):
+        super().__init__(user, *args, **kwargs)
+        self.fields["new_password1"].label = "Nova senha"
+        self.fields["new_password2"].label = "Confirmar nova senha"
+        self.fields["new_password1"].widget.attrs.update(_auth_password_attrs)
+        self.fields["new_password2"].widget.attrs.update(_auth_password_attrs)
 
 
 class WorkspaceCreateForm(forms.ModelForm):

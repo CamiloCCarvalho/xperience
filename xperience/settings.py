@@ -178,3 +178,40 @@ AUTH_USER_MODEL = "app.User"
 LOGIN_URL = "/login/"
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/"
+
+
+def _configure_email() -> None:
+    """SMTP quando EMAIL_HOST existe; senão console, ou arquivo se EMAIL_FILE_PATH for informado."""
+    global EMAIL_BACKEND, EMAIL_HOST, EMAIL_PORT, EMAIL_HOST_USER, EMAIL_HOST_PASSWORD
+    global EMAIL_USE_TLS, EMAIL_USE_SSL, EMAIL_TIMEOUT, EMAIL_FILE_PATH, DEFAULT_FROM_EMAIL
+
+    backend_override = os.environ.get("EMAIL_BACKEND", "").strip()
+    host = os.environ.get("EMAIL_HOST", "").strip()
+    file_path = os.environ.get("EMAIL_FILE_PATH", "").strip()
+
+    if backend_override:
+        EMAIL_BACKEND = backend_override
+    elif host:
+        EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+    elif file_path:
+        EMAIL_BACKEND = "django.core.mail.backends.filebased.EmailBackend"
+    else:
+        EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+
+    EMAIL_HOST = host
+    EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587") or "587")
+    EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+    EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+    EMAIL_USE_SSL = _env_flag("EMAIL_USE_SSL", False)
+    EMAIL_USE_TLS = _env_flag("EMAIL_USE_TLS", not EMAIL_USE_SSL)
+    EMAIL_TIMEOUT = int(os.environ.get("EMAIL_TIMEOUT", "10") or "10")
+    DEFAULT_FROM_EMAIL = (
+        os.environ.get("DEFAULT_FROM_EMAIL", "").strip() or "Xperience <noreply@localhost>"
+    )
+
+    if EMAIL_BACKEND == "django.core.mail.backends.filebased.EmailBackend":
+        EMAIL_FILE_PATH = file_path or str(BASE_DIR / ".dev" / "emails")
+        Path(EMAIL_FILE_PATH).mkdir(parents=True, exist_ok=True)
+
+
+_configure_email()
