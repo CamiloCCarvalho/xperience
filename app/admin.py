@@ -27,7 +27,14 @@ from .models import (
 @admin.register(User)
 class UserAdmin(admin.ModelAdmin):
     ordering = ("-created_at",)
-    list_display = ("email", "first_name", "platform_role", "platform_join_date", "is_staff", "is_active")
+    list_display = (
+        "email",
+        "first_name",
+        "platform_role",
+        "platform_join_date",
+        "is_staff",
+        "is_active",
+    )
     list_filter = ("platform_role", "is_staff", "is_active")
     search_fields = ("email", "first_name", "last_name")
     readonly_fields = ("created_at", "updated_at", "last_login", "date_joined")
@@ -50,13 +57,32 @@ class UserAdmin(admin.ModelAdmin):
         ),
         (
             "Permissões Django",
-            {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")},
+            {
+                "fields": (
+                    "is_active",
+                    "is_staff",
+                    "is_superuser",
+                    "groups",
+                    "user_permissions",
+                )
+            },
         ),
         (
             "Estado da conta",
-            {"fields": ("is_verified", "is_deleted", "is_locked", "is_expired", "is_inactive")},
+            {
+                "fields": (
+                    "is_verified",
+                    "is_deleted",
+                    "is_locked",
+                    "is_expired",
+                    "is_inactive",
+                )
+            },
         ),
-        ("Datas", {"fields": ("last_login", "date_joined", "created_at", "updated_at")}),
+        (
+            "Datas",
+            {"fields": ("last_login", "date_joined", "created_at", "updated_at")},
+        ),
     )
 
 
@@ -110,7 +136,11 @@ class EmployeeProfileAdmin(admin.ModelAdmin):
         "current_job_role",
     )
     list_filter = ("workspace", "employment_status")
-    search_fields = ("user__email", "workspace__workspace_name", "current_job_role__name")
+    search_fields = (
+        "user__email",
+        "workspace__workspace_name",
+        "current_job_role__name",
+    )
     autocomplete_fields = ("user", "workspace", "current_job_role")
 
 
@@ -136,9 +166,8 @@ class CompensationHistoryAdmin(admin.ModelAdmin):
         "employee_profile",
         "compensation_type",
         "monthly_salary",
-        "monthly_salary_is_fixed",
-        "monthly_reference_hours",
         "hourly_rate",
+        "estimated_monthly_hours",
         "start_date",
         "end_date",
     )
@@ -267,11 +296,28 @@ class UserProjectAdmin(admin.ModelAdmin):
 
 @admin.register(TimeEntry)
 class TimeEntryAdmin(admin.ModelAdmin):
-    list_display = ("user", "workspace", "department", "date", "hours", "is_overtime", "client", "project", "task")
+    list_display = (
+        "user",
+        "workspace",
+        "department",
+        "date",
+        "hours",
+        "is_overtime",
+        "client",
+        "project",
+        "task",
+    )
     list_filter = ("workspace", "department")
     date_hierarchy = "date"
     search_fields = ("user__email", "project__name", "client__name", "description")
-    autocomplete_fields = ("user", "workspace", "department", "client", "project", "task")
+    autocomplete_fields = (
+        "user",
+        "workspace",
+        "department",
+        "client",
+        "project",
+        "task",
+    )
 
     def save_model(self, request, obj, form, change):
         obj.save(

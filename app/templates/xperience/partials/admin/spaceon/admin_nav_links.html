@@ -1,0 +1,22 @@
+{# Links da gestão no header. Parâmetro: active = "dashboard" | "home" | "mural" | "config" | "". #}
+{# Dono vê tudo; moderador só as áreas liberadas (sem o Mural da gestão) e o atalho para o apontamento. #}
+<ul class="header-content-menu">
+    {% if workspace_access.is_owner %}
+    <li style="display: none;"><a href="{% url 'admin-workspaces' %}" title="Escolher ou trocar workspace em gestão">Workspaces</a></li>
+    {% endif %}
+    {% if workspace_access.pages.dashboard %}
+    <li><a {% if active == "dashboard" %}class="active" {% endif %}href="{% url 'admin-dashboard' %}">Dashboard</a></li>
+    {% endif %}
+    {% if workspace_access.pages.home %}
+    <li><a {% if active == "home" %}class="active" {% endif %}href="{% url 'admin-home' %}">Departamentos & Escalas</a></li>
+    {% endif %}
+    {% if workspace_access.is_owner %}
+    <li><a {% if active == "mural" %}class="active" {% endif %}href="{% url 'admin-mural' %}">Mural</a></li>
+    {% endif %}
+    {% if workspace_access.pages.config %}
+    <li><a {% if active == "config" %}class="active" {% endif %}href="{% url 'admin-config' %}">Workspace</a></li>
+    {% endif %}
+    {% if not workspace_access.is_owner %}
+    <li><a href="{% url 'user-home' %}" title="Voltar para a área de membro">Apontamento</a></li>
+    {% endif %}
+</ul>

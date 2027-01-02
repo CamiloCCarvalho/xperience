@@ -69,6 +69,55 @@
         el.value = value == null || value === "" ? "" : String(value);
     }
 
+    function formatBrl(value) {
+        return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    }
+
+    /**
+     * Remuneração: mostra só os campos do tipo escolhido (salário fixo ou por hora)
+     * e a estimativa derivada das horas do mês.
+     */
+    function syncCompensationFields(root) {
+        if (!root) {
+            return;
+        }
+        var checked = root.querySelector("input[data-ch-type-input]:checked");
+        var type = checked ? checked.value : "monthly";
+        root.querySelectorAll("[data-ch-show]").forEach(function (el) {
+            el.hidden = el.getAttribute("data-ch-show") !== type;
+        });
+
+        var estimate = root.querySelector("[data-ch-estimate]");
+        if (!estimate) {
+            return;
+        }
+        function numberFrom(selector) {
+            var input = root.querySelector(selector);
+            var parsed = input ? parseFloat(input.value) : NaN;
+            return isFinite(parsed) && parsed > 0 ? parsed : null;
+        }
+        var hours = numberFrom('input[name$="-estimated_monthly_hours"]');
+        var salary = numberFrom('input[name$="-monthly_salary"]');
+        var rate = numberFrom('input[name$="-hourly_rate"]');
+        if (type === "monthly" && salary !== null && hours !== null) {
+            estimate.textContent = "Valor-hora estimado: " + formatBrl(salary / hours) + ".";
+        } else if (type === "hourly" && rate !== null && hours !== null) {
+            estimate.textContent = "Total mensal estimado: " + formatBrl(rate * hours) + ".";
+        } else {
+            estimate.textContent = "";
+        }
+    }
+
+    document.querySelectorAll("[data-ch-form-fields]").forEach(function (root) {
+        root.addEventListener("input", function () {
+            syncCompensationFields(root);
+        });
+        root.addEventListener("change", function () {
+            syncCompensationFields(root);
+        });
+        syncCompensationFields(root);
+    });
+
     wireDialogPair({
         createDialogId: "admin-config-cash-create-dialog",
         createOpenId: "admin-config-cash-create-open",
@@ -352,7 +401,14 @@
                 pkInput.value = d.chId || "";
             }
             setSelectValueById("id_ch_edit-employee_profile", d.employeeProfileId);
-            setSelectValueById("id_ch_edit-compensation_type", d.compensationType);
+            var typeRadio = dialog
+                ? dialog.querySelector(
+                      'input[name="ch_edit-compensation_type"][value="' + (d.compensationType || "") + '"]'
+                  )
+                : null;
+            if (typeRadio) {
+                typeRadio.checked = true;
+            }
             var ms = document.getElementById("id_ch_edit-monthly_salary");
             if (ms) {
                 ms.value = d.monthlySalary != null && d.monthlySalary !== "" ? String(d.monthlySalary) : "";
@@ -361,23 +417,15 @@
             if (hr) {
                 hr.value = d.hourlyRate != null && d.hourlyRate !== "" ? String(d.hourlyRate) : "";
             }
-            var mrh = document.getElementById("id_ch_edit-monthly_reference_hours");
-            if (mrh) {
-                mrh.value =
-                    d.monthlyReferenceHours != null && d.monthlyReferenceHours !== ""
-                        ? String(d.monthlyReferenceHours)
+            var emh = document.getElementById("id_ch_edit-estimated_monthly_hours");
+            if (emh) {
+                emh.value =
+                    d.estimatedMonthlyHours != null && d.estimatedMonthlyHours !== ""
+                        ? String(d.estimatedMonthlyHours)
                         : "";
             }
-            var fixedSel = document.getElementById("id_ch_edit-monthly_salary_is_fixed");
-            if (fixedSel) {
-                var fx = d.monthlySalaryIsFixed;
-                if (fx === "true") {
-                    fixedSel.value = "true";
-                } else if (fx === "false") {
-                    fixedSel.value = "false";
-                } else {
-                    fixedSel.value = "unknown";
-                }
+            if (dialog) {
+                syncCompensationFields(dialog.querySelector("[data-ch-form-fields]"));
             }
             var sdt = document.getElementById("id_ch_edit-start_date");
             if (sdt) {

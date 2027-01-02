@@ -1,0 +1,98 @@
+{# Diálogo do dono para definir o nível do membro e os setores do moderador. Recebe ``access_sectors``. #}
+<dialog
+    id="admin-config-access-dialog"
+    class="admin-tt-edit-dialog admin-config-entity-dialog--project"
+    aria-labelledby="admin-config-access-title"
+    data-acf-access-dialog
+>
+    <div class="admin-tt-edit-dialog__panel">
+        <div class="admin-tt-edit-dialog__head">
+            <h3 id="admin-config-access-title">Nível de acesso</h3>
+            <button type="button" class="admin-tt-edit-dialog__close" aria-label="Fechar" data-acf-access-close>
+                <i class="fas fa-times" aria-hidden="true"></i>
+            </button>
+        </div>
+        <div class="admin-tt-edit-dialog__body">
+            <form method="post" action="{% url 'admin-config' %}" class="config-form admin-tt-edit-dialog__form">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="update_member_access">
+                <input type="hidden" name="user_id" value="" data-acf-access-user-id>
+                <p class="acf-access__member">Membro: <strong data-acf-access-member></strong></p>
+
+                <fieldset class="config-field config-field-full config-choice">
+                    <legend>Nível</legend>
+                    <div class="config-choice__options">
+                        <label class="config-choice__option" for="admin-config-access-role-user">
+                            <input type="radio" name="role" value="user" id="admin-config-access-role-user" data-acf-access-role>
+                            <span class="config-choice__text">
+                                <strong>Membro</strong>
+                                <small>Aponta horas e usa o mural. Não entra na gestão.</small>
+                            </span>
+                        </label>
+                        <label class="config-choice__option" for="admin-config-access-role-moderator">
+                            <input type="radio" name="role" value="moderator" id="admin-config-access-role-moderator" data-acf-access-role>
+                            <span class="config-choice__text">
+                                <strong>Moderador</strong>
+                                <small>Além do apontamento, entra nos setores da gestão marcados abaixo.</small>
+                            </span>
+                        </label>
+                    </div>
+                </fieldset>
+
+                <fieldset class="acf-access__matrix" data-acf-access-matrix>
+                    <legend>Setores liberados para o moderador</legend>
+                    <table class="acf-access__table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Setor</th>
+                                <th scope="col" class="acf-access__col-check">Ver</th>
+                                <th scope="col" class="acf-access__col-check">Gerenciar</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for sector in access_sectors %}
+                            <tr>
+                                <th scope="row">
+                                    <span class="acf-access__sector">{{ sector.label }}</span>
+                                    <small>{{ sector.description }}</small>
+                                </th>
+                                <td class="acf-access__col-check">
+                                    <input
+                                        type="checkbox"
+                                        name="permissions"
+                                        value="{{ sector.key }}.view"
+                                        aria-label="Ver {{ sector.label }}"
+                                        data-acf-access-perm
+                                        data-sector="{{ sector.key }}"
+                                        data-level="view"
+                                    >
+                                </td>
+                                <td class="acf-access__col-check">
+                                    {% if sector.has_manage %}
+                                    <input
+                                        type="checkbox"
+                                        name="permissions"
+                                        value="{{ sector.key }}.manage"
+                                        aria-label="Gerenciar {{ sector.label }}"
+                                        data-acf-access-perm
+                                        data-sector="{{ sector.key }}"
+                                        data-level="manage"
+                                    >
+                                    {% else %}
+                                    <span class="acf-access__na" title="Setor apenas de consulta">—</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    <p class="acf-access__hint">Gerenciar permite criar, editar e excluir, e já inclui Ver. O Mural da gestão continua só com o gestor.</p>
+                </fieldset>
+
+                <div class="config-actions">
+                    <button type="submit" class="config-btn-save">Salvar nível</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</dialog>

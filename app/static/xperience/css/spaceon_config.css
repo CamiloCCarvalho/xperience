@@ -513,6 +513,97 @@
     order: 1;
 }
 
+/* Remuneração: escolha entre salário fixo e por hora (radios compactos em cartões). */
+.spaceon-config-page .config-choice {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+}
+
+.spaceon-config-page .config-choice legend {
+    padding: 0;
+    margin-bottom: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-text);
+}
+
+.spaceon-config-page .config-choice__options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--xp-space-xs);
+}
+
+.spaceon-config-page .config-field .config-choice__option {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--xp-space-xs);
+    padding: 10px var(--xp-space-sm);
+    border: 1px solid var(--color-border);
+    border-radius: var(--xp-radius-sm);
+    background: var(--color-bg-primary);
+    font-weight: 400;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.spaceon-config-page .config-field .config-choice__option:has(input:checked) {
+    border-color: var(--green-light);
+    background: color-mix(in srgb, var(--green-light) 12%, var(--color-bg-secondary));
+}
+
+.spaceon-config-page .config-field .config-choice__option:focus-within {
+    outline: 2px solid var(--green-light);
+    outline-offset: 2px;
+}
+
+.spaceon-config-page .config-field .config-choice__option input {
+    flex: 0 0 auto;
+    width: 16px;
+    height: 16px;
+    margin: 2px 0 0;
+    padding: 0;
+    accent-color: var(--green-light);
+}
+
+.spaceon-config-page .config-choice__text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.spaceon-config-page .config-choice__text strong {
+    font-size: 14px;
+    color: var(--color-title);
+}
+
+.spaceon-config-page .config-field-optional {
+    font-weight: 400;
+    color: var(--color-text-muted);
+}
+
+.spaceon-config-page .config-field-hint {
+    gap: 2px;
+    margin-top: -4px;
+}
+
+.spaceon-config-page .config-field-hint [data-ch-estimate]:not(:empty) {
+    font-weight: 600;
+    color: var(--color-text);
+}
+
+.spaceon-config-page [data-ch-show][hidden] {
+    display: none;
+}
+
+@media (max-width: 860px) {
+    .spaceon-config-page .config-choice__options {
+        grid-template-columns: 1fr;
+    }
+}
+
 .spaceon-config-page .config-btn-save:disabled {
     opacity: 0.45;
     cursor: not-allowed;
@@ -1161,9 +1252,13 @@
     width: 13%;
 }
 
+.spaceon-config-page .admin-config-ws-main .acf-members__th--level {
+    width: 10%;
+}
+
 .spaceon-config-page .admin-config-ws-main .acf-members__th--clients,
 .spaceon-config-page .admin-config-ws-main .acf-members__th--projects {
-    width: 28%;
+    width: 24%;
 }
 
 .spaceon-config-page .admin-config-ws-main .acf-members__th--actions {
@@ -1205,6 +1300,124 @@
     border-bottom: 1px solid color-mix(in srgb, var(--green-light) 45%, var(--color-border));
     vertical-align: top;
     min-width: 0;
+}
+
+/* Nível de acesso do membro: pill + botão que abre o diálogo (só o dono vê o botão). */
+.spaceon-config-page .admin-config-ws-main .acf-members__level {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.spaceon-config-page .admin-config-ws-main .acf-members__level-pill--moderator {
+    background: color-mix(in srgb, var(--xp-accent-aqua) 18%, transparent);
+    border-color: color-mix(in srgb, var(--xp-accent-aqua) 55%, transparent);
+    color: var(--color-title);
+}
+
+.spaceon-config-page .admin-config-ws-main .admin-tt-create-actions a.admin-tt-create-open-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+}
+
+/* Diálogo de nível: matriz setor × Ver/Gerenciar. */
+.spaceon-config-page .admin-config-ws-main .acf-access__member {
+    margin: 0;
+    font-size: 14px;
+    color: var(--color-text);
+}
+
+.spaceon-config-page .admin-config-ws-main .acf-access__matrix {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    transition: opacity 0.15s ease;
+}
+
+.spaceon-config-page .admin-config-ws-main .acf-access__matrix:disabled {
+    opacity: 0.5;
+}
+
+.spaceon-config-page .admin-config-ws-main .acf-access__matrix legend {
+    padding: 0;
+    margin-bottom: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-text);
+}
+
+.spaceon-config-page .admin-config-ws-main .acf-access__table {
+    width: 100%;
+    border-collapse: collapse;
+    border: 1px solid var(--color-border);
+    border-radius: var(--xp-radius-sm);
+    font-size: 13px;
+    color: var(--color-text);
+}
+
+.spaceon-config-page .admin-config-ws-main .acf-access__table th,
+.spaceon-config-page .admin-config-ws-main .acf-access__table td {
+    padding: 8px var(--xp-space-sm);
+    border-bottom: 1px solid var(--color-border);
+    text-align: left;
+    vertical-align: middle;
+}
+
+.spaceon-config-page .admin-config-ws-main .acf-access__table tbody tr:last-child th,
+.spaceon-config-page .admin-config-ws-main .acf-access__table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.spaceon-config-page .admin-config-ws-main .acf-access__table thead th {
+    font-weight: 700;
+    color: var(--color-title);
+    background: color-mix(in srgb, var(--color-bg-primary) 40%, var(--color-bg-secondary));
+}
+
+.spaceon-config-page .admin-config-ws-main .acf-access__table tbody th {
+    font-weight: 400;
+}
+
+.spaceon-config-page .admin-config-ws-main .acf-access__table tbody th small {
+    display: block;
+    margin-top: 2px;
+    color: var(--color-text-muted);
+}
+
+.spaceon-config-page .admin-config-ws-main .acf-access__sector {
+    font-weight: 600;
+    color: var(--color-title);
+}
+
+.spaceon-config-page .admin-config-ws-main .acf-access__table .acf-access__col-check {
+    width: 5.5rem;
+    text-align: center;
+}
+
+.spaceon-config-page .admin-config-ws-main .acf-access__col-check input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--green-light);
+    cursor: pointer;
+}
+
+.spaceon-config-page .admin-config-ws-main .acf-access__matrix:disabled .acf-access__col-check input {
+    cursor: not-allowed;
+}
+
+.spaceon-config-page .admin-config-ws-main .acf-access__na {
+    color: var(--color-text-muted);
+}
+
+.spaceon-config-page .admin-config-ws-main .acf-access__hint {
+    margin: 6px 0 0;
+    font-size: 12px;
+    color: var(--color-text-muted);
 }
 
 /* Clientes / Projetos: conteúdo e selects alinhados à esquerda da célula. */

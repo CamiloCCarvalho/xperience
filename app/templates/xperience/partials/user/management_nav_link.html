@@ -1,0 +1,4 @@
+{# Moderador: atalho para as áreas de gestão liberadas pelo gestor no workspace ativo. #}
+{% if member_management_access %}
+<li><a href="{{ member_management_access.landing_url }}" title="Áreas de gestão liberadas pelo gestor">Gestão</a></li>
+{% endif %}

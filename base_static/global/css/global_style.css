@@ -124,6 +124,8 @@
 [data-theme="light"] {
     --xp-green-hover: #2bc66c;
     --xp-on-accent: #ffffff;
+    --xp-accent-aqua: #0e7c94;
+    --xp-accent-aqua-hover: #0b6a80;
     --xp-link: #1e8d4f;
     --xp-link-footer: #1e7a46;
     --xp-public-chrome: #f8f8f7;
@@ -155,6 +157,8 @@
 html:has(body[data-theme="dark"]) {
     --xp-green-hover: #2bc66c;
     --xp-on-accent: #ffffff;
+    --xp-accent-aqua: #0e7c94;
+    --xp-accent-aqua-hover: #0b6a80;
     --xp-link: #67da9d;
     --xp-link-footer: #67da9d;
     --xp-public-chrome: #141b28;

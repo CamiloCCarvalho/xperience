@@ -19,7 +19,15 @@ from django.utils import timezone
 
 from app.compensation_pay import quantize_money, time_entry_hours_decimal
 from app.financial import calculate_workspace_balance
-from app.models import Department, FinancialEntry, Membership, Project, TimeEntry, User, Workspace
+from app.models import (
+    Department,
+    FinancialEntry,
+    Membership,
+    Project,
+    TimeEntry,
+    User,
+    Workspace,
+)
 
 _VALID_PERIOD_KEYS = frozenset({"7d", "30d", "month_current", "month_prev"})
 
@@ -49,11 +57,15 @@ def resolve_period_bounds(period_key: str, *, today: date) -> tuple[date, date, 
     if key == "7d":
         end = today
         start = today - timedelta(days=6)
-        label = f"Últimos 7 dias ({start.strftime('%d/%m')} – {end.strftime('%d/%m/%Y')})"
+        label = (
+            f"Últimos 7 dias ({start.strftime('%d/%m')} – {end.strftime('%d/%m/%Y')})"
+        )
     elif key == "30d":
         end = today
         start = today - timedelta(days=29)
-        label = f"Últimos 30 dias ({start.strftime('%d/%m')} – {end.strftime('%d/%m/%Y')})"
+        label = (
+            f"Últimos 30 dias ({start.strftime('%d/%m')} – {end.strftime('%d/%m/%Y')})"
+        )
     elif key == "month_prev":
         y, m = today.year, today.month
         if m == 1:
@@ -65,7 +77,9 @@ def resolve_period_bounds(period_key: str, *, today: date) -> tuple[date, date, 
             end = date(y, 12, 31)
         else:
             end = date(y, m + 1, 1) - timedelta(days=1)
-        label = f"Mês anterior ({start.strftime('%d/%m/%Y')} – {end.strftime('%d/%m/%Y')})"
+        label = (
+            f"Mês anterior ({start.strftime('%d/%m/%Y')} – {end.strftime('%d/%m/%Y')})"
+        )
     else:
         start = date(today.year, today.month, 1)
         if today.month == 12:
@@ -79,19 +93,17 @@ def resolve_period_bounds(period_key: str, *, today: date) -> tuple[date, date, 
 
 def _balance_through_day(workspace: Workspace, day: date) -> Decimal:
     """Saldo acumulado até o fim do dia ``day`` (entradas − saídas, occurred_on ≤ day)."""
-    effective_qs = FinancialEntry.objects.filter(workspace=workspace).effective_for_balance()
-    inf = (
-        effective_qs.filter(
-            flow_type=FinancialEntry.FlowType.INFLOW,
-            occurred_on__lte=day,
-        ).aggregate(t=Coalesce(Sum("amount"), Decimal("0")))["t"]
-    )
-    out = (
-        effective_qs.filter(
-            flow_type=FinancialEntry.FlowType.OUTFLOW,
-            occurred_on__lte=day,
-        ).aggregate(t=Coalesce(Sum("amount"), Decimal("0")))["t"]
-    )
+    effective_qs = FinancialEntry.objects.filter(
+        workspace=workspace
+    ).effective_for_balance()
+    inf = effective_qs.filter(
+        flow_type=FinancialEntry.FlowType.INFLOW,
+        occurred_on__lte=day,
+    ).aggregate(t=Coalesce(Sum("amount"), Decimal("0")))["t"]
+    out = effective_qs.filter(
+        flow_type=FinancialEntry.FlowType.OUTFLOW,
+        occurred_on__lte=day,
+    ).aggregate(t=Coalesce(Sum("amount"), Decimal("0")))["t"]
     return _d(inf) - _d(out)
 
 
@@ -107,12 +119,16 @@ def _entry_kind_label(kind: str) -> str:
 def build_admin_dashboard(workspace: Workspace, period_key: str) -> dict[str, Any]:
     today = timezone.localdate()
     start, end, period_label = resolve_period_bounds(period_key, today=today)
-    period_key_resolved = period_key if period_key in _VALID_PERIOD_KEYS else "month_current"
+    period_key_resolved = (
+        period_key if period_key in _VALID_PERIOD_KEYS else "month_current"
+    )
 
     fin_exists = FinancialEntry.objects.filter(workspace=workspace).exists()
     current_balance = calculate_workspace_balance(workspace)
 
-    effective_qs = FinancialEntry.objects.filter(workspace=workspace).effective_for_balance()
+    effective_qs = FinancialEntry.objects.filter(
+        workspace=workspace
+    ).effective_for_balance()
     inflow_qs = effective_qs.filter(
         flow_type=FinancialEntry.FlowType.INFLOW,
         occurred_on__gte=start,
@@ -124,7 +140,9 @@ def build_admin_dashboard(workspace: Workspace, period_key: str) -> dict[str, An
         occurred_on__lte=end,
     )
     inflow_total = _d(inflow_qs.aggregate(t=Coalesce(Sum("amount"), Decimal("0")))["t"])
-    outflow_total = _d(outflow_qs.aggregate(t=Coalesce(Sum("amount"), Decimal("0")))["t"])
+    outflow_total = _d(
+        outflow_qs.aggregate(t=Coalesce(Sum("amount"), Decimal("0")))["t"]
+    )
     net_total = _d(inflow_total - outflow_total)
 
     period_has_financial_movement = inflow_total > 0 or outflow_total > 0
@@ -168,7 +186,13 @@ def build_admin_dashboard(workspace: Workspace, period_key: str) -> dict[str, An
             }
         )
         run_bal = _d(run_bal + di - do)
-        balance_series.append({"day": d.isoformat(), "day_label": d.strftime("%d/%m"), "balance": float(run_bal)})
+        balance_series.append(
+            {
+                "day": d.isoformat(),
+                "day_label": d.strftime("%d/%m"),
+                "balance": float(run_bal),
+            }
+        )
         d += timedelta(days=1)
 
     show_finance_trends = period_has_financial_movement and len(daily_series) > 0
@@ -218,7 +242,11 @@ def build_admin_dashboard(workspace: Workspace, period_key: str) -> dict[str, An
         dept_name = entry.department.name if entry.department_id else "—"
         dept_hours[dept_name] += h
 
-        cost = _d(entry.pay_amount_snapshot) if entry.pay_amount_snapshot is not None else Decimal("0")
+        cost = (
+            _d(entry.pay_amount_snapshot)
+            if entry.pay_amount_snapshot is not None
+            else Decimal("0")
+        )
         team_cost_total += cost
         dept_cost[dept_name] += cost
 
@@ -239,7 +267,11 @@ def build_admin_dashboard(workspace: Workspace, period_key: str) -> dict[str, An
         if entry.project_id and entry.project:
             pid = entry.project_id
             if pid not in project_cost:
-                project_cost[pid] = (entry.project.name, entry.project.client.name, Decimal("0"))
+                project_cost[pid] = (
+                    entry.project.name,
+                    entry.project.client.name,
+                    Decimal("0"),
+                )
             project_cost[pid] = (
                 entry.project.name,
                 entry.project.client.name,
@@ -250,11 +282,18 @@ def build_admin_dashboard(workspace: Workspace, period_key: str) -> dict[str, An
     team_cost_total = _d(team_cost_total)
 
     dept_list = Department.objects.filter(workspace=workspace).exists()
-    member_count = Membership.objects.filter(workspace=workspace).values_list("user_id", flat=True).distinct().count()
+    member_count = (
+        Membership.objects.filter(workspace=workspace)
+        .values_list("user_id", flat=True)
+        .distinct()
+        .count()
+    )
     has_members_or_depts = dept_list or member_count > 0
     show_operation = has_members_or_depts and (total_hours > 0 or team_cost_total > 0)
 
-    def _breakdown_cost(rows: list[tuple[str, Decimal]], *, top: int = 8) -> list[dict[str, Any]]:
+    def _breakdown_cost(
+        rows: list[tuple[str, Decimal]], *, top: int = 8
+    ) -> list[dict[str, Any]]:
         rows = [(a, _d(b)) for a, b in rows if b > 0]
         rows.sort(key=lambda x: -x[1])
         mx = rows[0][1] if rows else Decimal("0")
@@ -271,7 +310,9 @@ def build_admin_dashboard(workspace: Workspace, period_key: str) -> dict[str, An
         return out
 
     department_cost_breakdown = _breakdown_cost(list(dept_cost.items()))
-    department_hours_breakdown = _breakdown_cost([(k, v) for k, v in dept_hours.items()])
+    department_hours_breakdown = _breakdown_cost(
+        [(k, v) for k, v in dept_hours.items()]
+    )
 
     emp_cost_rows = [(_user_label(u), v) for _uid, (u, v) in emp_cost.items()]
     employee_cost_breakdown = _breakdown_cost(emp_cost_rows)
@@ -283,8 +324,12 @@ def build_admin_dashboard(workspace: Workspace, period_key: str) -> dict[str, An
     has_clients = n_clients > 0
     has_projects = n_projects > 0
 
-    client_cost_breakdown = _breakdown_cost([(n, a) for _cid, (n, a) in client_cost.items()])
-    project_cost_breakdown = _breakdown_cost([(f"{pn} ({cn})", a) for _pid, (pn, cn, a) in project_cost.items()])
+    client_cost_breakdown = _breakdown_cost(
+        [(n, a) for _cid, (n, a) in client_cost.items()]
+    )
+    project_cost_breakdown = _breakdown_cost(
+        [(f"{pn} ({cn})", a) for _pid, (pn, cn, a) in project_cost.items()]
+    )
 
     client_inflow: dict[int, tuple[str, Decimal]] = {}
     for fe in inflow_qs.filter(client__isnull=False).select_related("client"):
@@ -293,9 +338,13 @@ def build_admin_dashboard(workspace: Workspace, period_key: str) -> dict[str, An
             if cid not in client_inflow:
                 client_inflow[cid] = (fe.client.name, Decimal("0"))
             client_inflow[cid] = (fe.client.name, client_inflow[cid][1] + _d(fe.amount))
-    client_inflow_breakdown = _breakdown_cost([(n, a) for _cid, (n, a) in client_inflow.items()])
+    client_inflow_breakdown = _breakdown_cost(
+        [(n, a) for _cid, (n, a) in client_inflow.items()]
+    )
 
-    show_client_section = has_clients and (len(client_cost_breakdown) > 0 or len(client_inflow_breakdown) > 0)
+    show_client_section = has_clients and (
+        len(client_cost_breakdown) > 0 or len(client_inflow_breakdown) > 0
+    )
     show_project_cost_section = has_projects and len(project_cost_breakdown) > 0
 
     # Budget vs actual (project.budget); gasto = soma snapshots de apontamentos salvos (all-time)
@@ -308,10 +357,16 @@ def build_admin_dashboard(workspace: Workspace, period_key: str) -> dict[str, An
         if budget is not None and budget > 0:
             spent_all = _d(
                 TimeEntry.objects.saved_only()
-                .filter(workspace=workspace, project=proj, pay_amount_snapshot__isnull=False)
+                .filter(
+                    workspace=workspace, project=proj, pay_amount_snapshot__isnull=False
+                )
                 .aggregate(t=Coalesce(Sum("pay_amount_snapshot"), Decimal("0")))["t"]
             )
-            ratio_pct = _d((spent_all / budget) * Decimal("100")) if budget > 0 else Decimal("0")
+            ratio_pct = (
+                _d((spent_all / budget) * Decimal("100"))
+                if budget > 0
+                else Decimal("0")
+            )
             pct = float(ratio_pct)
             project_budget_rows.append(
                 {
@@ -340,7 +395,9 @@ def build_admin_dashboard(workspace: Workspace, period_key: str) -> dict[str, An
         eh = proj.estimated_hours
         if eh is not None and eh > 0:
             hrs_real = Decimal("0")
-            for e in TimeEntry.objects.saved_only().filter(workspace=workspace, project=proj):
+            for e in TimeEntry.objects.saved_only().filter(
+                workspace=workspace, project=proj
+            ):
                 try:
                     hrs_real += time_entry_hours_decimal(e)
                 except Exception:
@@ -351,7 +408,9 @@ def build_admin_dashboard(workspace: Workspace, period_key: str) -> dict[str, An
                     "client_name": proj.client.name,
                     "estimated": float(eh),
                     "realized": float(hrs_real.quantize(Decimal("0.01"))),
-                    "pct_hours": float(_d((hrs_real / eh) * Decimal("100"))) if eh > 0 else 0.0,
+                    "pct_hours": (
+                        float(_d((hrs_real / eh) * Decimal("100"))) if eh > 0 else 0.0
+                    ),
                 }
             )
 
@@ -360,7 +419,9 @@ def build_admin_dashboard(workspace: Workspace, period_key: str) -> dict[str, An
 
     # Maiores saídas do período (top 8)
     top_outflows = list(
-        outflow_qs.select_related("user", "client", "project").order_by("-amount", "-pk")[:8]
+        outflow_qs.select_related("user", "client", "project").order_by(
+            "-amount", "-pk"
+        )[:8]
     )
     attention_rows: list[dict[str, Any]] = []
     for fe in top_outflows:
@@ -414,7 +475,12 @@ def build_admin_dashboard(workspace: Workspace, period_key: str) -> dict[str, An
         or len(department_hours_breakdown) > 0
         or len(employee_hours_breakdown) > 0
     )
-    show_commercial = show_client_section or show_project_cost_section or show_budget_block or show_hours_estimate_block
+    show_commercial = (
+        show_client_section
+        or show_project_cost_section
+        or show_budget_block
+        or show_hours_estimate_block
+    )
     show_attention = len(attention_rows) > 0
 
     balances = [b["balance"] for b in balance_series]
@@ -446,7 +512,15 @@ def build_admin_dashboard(workspace: Workspace, period_key: str) -> dict[str, An
     if outflow_by_kind:
         total_k = sum(k["amount"] for k in outflow_by_kind)
         if total_k > 0:
-            colors = ["#22c55e", "#3b82f6", "#a855f7", "#f59e0b", "#ef4444", "#06b6d4", "#eab308"]
+            colors = [
+                "#22c55e",
+                "#3b82f6",
+                "#a855f7",
+                "#f59e0b",
+                "#ef4444",
+                "#06b6d4",
+                "#eab308",
+            ]
             angle = 0.0
             parts: list[str] = []
             for i, k in enumerate(outflow_by_kind):
@@ -468,8 +542,16 @@ def build_admin_dashboard(workspace: Workspace, period_key: str) -> dict[str, An
     period_options = [
         {"key": "7d", "label": "7 dias", "active": period_key_resolved == "7d"},
         {"key": "30d", "label": "30 dias", "active": period_key_resolved == "30d"},
-        {"key": "month_current", "label": "Mês atual", "active": period_key_resolved == "month_current"},
-        {"key": "month_prev", "label": "Mês anterior", "active": period_key_resolved == "month_prev"},
+        {
+            "key": "month_current",
+            "label": "Mês atual",
+            "active": period_key_resolved == "month_current",
+        },
+        {
+            "key": "month_prev",
+            "label": "Mês anterior",
+            "active": period_key_resolved == "month_prev",
+        },
     ]
 
     return {
@@ -507,6 +589,7 @@ def build_admin_dashboard(workspace: Workspace, period_key: str) -> dict[str, An
         "show_finance_kpis": show_finance_kpis,
         "show_finance_trends": show_finance_trends,
         "show_operation": show_operation,
+        "show_team_cost": True,
         "show_where_money": show_where_money,
         "show_client_section": show_client_section,
         "show_project_cost_section": show_project_cost_section,
@@ -522,3 +605,111 @@ def build_admin_dashboard(workspace: Workspace, period_key: str) -> dict[str, An
         "outflow_pie_style": outflow_pie_style,
         "balance_svg_points": balance_svg_points,
     }
+
+
+_TEAM_COST_ATTENTION_KINDS = frozenset({"dept_cost", "emp_cost"})
+_FINANCE_ATTENTION_KINDS = frozenset({"outflow"})
+_BUDGET_ATTENTION_KINDS = frozenset({"risk_project"})
+
+
+def restrict_dashboard_for_access(
+    dashboard: dict[str, Any],
+    *,
+    can_view_finance: bool,
+    can_view_team_cost: bool,
+) -> dict[str, Any]:
+    """
+    Retira do dashboard o que o moderador não pode ver, para o dado nem chegar ao template.
+
+    Sem o setor Financeiro saem caixa, tendências e entradas por cliente; sem Remuneração saem
+    os custos derivados de salário. Budget de projeto cruza os dois e exige ambos.
+    """
+    if can_view_finance and can_view_team_cost:
+        return dashboard
+
+    data = dict(dashboard)
+    zero = Decimal("0.00")
+    hidden_attention_kinds = set(_BUDGET_ATTENTION_KINDS)
+    data.update(
+        {
+            "project_budget_rows": [],
+            "risky_projects": [],
+            "show_budget_block": False,
+        }
+    )
+
+    if not can_view_finance:
+        hidden_attention_kinds.update(_FINANCE_ATTENTION_KINDS)
+        data.update(
+            {
+                "current_balance": zero,
+                "current_balance_fmt": _fmt_br(zero),
+                "inflow_total": zero,
+                "inflow_total_fmt": _fmt_br(zero),
+                "outflow_total": zero,
+                "outflow_total_fmt": _fmt_br(zero),
+                "net_total": zero,
+                "net_total_fmt": _fmt_br(zero),
+                "daily_series": [],
+                "balance_series": [],
+                "outflow_by_kind": [],
+                "outflow_pie_style": "",
+                "balance_svg_points": "",
+                "balance_chart_min": 0.0,
+                "balance_chart_max": 1.0,
+                "client_inflow_breakdown": [],
+                "show_finance_kpis": False,
+                "show_finance_trends": False,
+            }
+        )
+
+    if not can_view_team_cost:
+        hidden_attention_kinds.update(_TEAM_COST_ATTENTION_KINDS)
+        data.update(
+            {
+                "team_cost_total": zero,
+                "team_cost_total_fmt": _fmt_br(zero),
+                "department_cost_breakdown": [],
+                "employee_cost_breakdown": [],
+                "client_cost_breakdown": [],
+                "project_cost_breakdown": [],
+                "show_team_cost": False,
+                "show_project_cost_section": False,
+                "show_operation": bool(
+                    data["show_operation"] and data["total_logged_hours"] > 0
+                ),
+            }
+        )
+
+    data["attention_rows"] = [
+        row
+        for row in data["attention_rows"]
+        if row["kind"] not in hidden_attention_kinds
+    ]
+    data["show_client_section"] = bool(
+        data["has_clients"]
+        and (data["client_cost_breakdown"] or data["client_inflow_breakdown"])
+    )
+    data["show_where_money"] = bool(
+        data["outflow_by_kind"]
+        or data["department_cost_breakdown"]
+        or data["employee_cost_breakdown"]
+        or data["department_hours_breakdown"]
+        or data["employee_hours_breakdown"]
+    )
+    data["show_commercial"] = bool(
+        data["show_client_section"]
+        or data["show_project_cost_section"]
+        or data["show_budget_block"]
+        or data["show_hours_estimate_block"]
+    )
+    data["show_attention"] = bool(data["attention_rows"])
+    data["has_any_content"] = bool(
+        data["show_finance_kpis"]
+        or data["show_finance_trends"]
+        or data["show_operation"]
+        or data["show_where_money"]
+        or data["show_commercial"]
+        or data["show_attention"]
+    )
+    return data

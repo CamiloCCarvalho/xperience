@@ -3,18 +3,22 @@
  * Estado persistido via hash da URL (#admin-tt-templates, etc.).
  */
 (function () {
-    var PANEL_IDS = [
+    var ALL_PANEL_IDS = [
         "admin-tt-templates",
         "admin-tt-expedientes",
         "admin-tt-departamentos",
         "admin-tt-membros",
     ];
 
+    // Preenchido no init: só as abas que o servidor renderizou (o moderador recebe as liberadas).
+    var PANEL_IDS = [];
+
     function panelFromHash() {
         var id = (window.location.hash || "").replace(/^#/, "");
         if (PANEL_IDS.indexOf(id) >= 0) {
             return id;
         }
+        // Hash ausente ou de uma aba não liberada: cai na primeira aba existente.
         return PANEL_IDS[0];
     }
 
@@ -83,8 +87,14 @@
         if (!stack) {
             return;
         }
+        PANEL_IDS = ALL_PANEL_IDS.filter(function (id) {
+            return document.getElementById(id) !== null;
+        });
+        if (!PANEL_IDS.length) {
+            return;
+        }
         var force = stack.getAttribute("data-admin-tt-force-hash");
-        if (force && window.location.hash !== force) {
+        if (force && PANEL_IDS.indexOf(force.replace(/^#/, "")) >= 0 && window.location.hash !== force) {
             window.location.hash = force;
         }
         sync();

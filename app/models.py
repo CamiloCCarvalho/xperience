@@ -1,12 +1,11 @@
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
+from typing import ClassVar
 
+from django.contrib.auth.models import AbstractUser, BaseUserManager
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django.db.models import Q
-from django.contrib.auth.models import AbstractUser
-from typing import ClassVar
-from django.contrib.auth.models import BaseUserManager
-from django.core.exceptions import PermissionDenied, ValidationError
-from django.core.validators import MinValueValidator, MaxValueValidator
 from django.utils import timezone
 
 
@@ -92,7 +91,7 @@ class User(AbstractUser):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
-    objects: ClassVar[CustomUserManager] = CustomUserManager() # type: ignore
+    objects: ClassVar[CustomUserManager] = CustomUserManager()  # type: ignore
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []
@@ -124,7 +123,7 @@ class Workspace(models.Model):
 
     PATH_TO_WORKSPACE_IMAGE = "app/images/workspaces/%Y/%m/%d/"
 
-    owner = models.ForeignKey('User', on_delete=models.CASCADE)
+    owner = models.ForeignKey("User", on_delete=models.CASCADE)
     workspace_name = models.CharField(max_length=255)
     workspace_description = models.TextField(blank=True)
     mural_members_lane_locked = models.BooleanField(default=False)
@@ -145,9 +144,7 @@ class Workspace(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     workspace_avatar = models.ImageField(
-        upload_to=PATH_TO_WORKSPACE_IMAGE, 
-        blank=True, 
-        null=True
+        upload_to=PATH_TO_WORKSPACE_IMAGE, blank=True, null=True
     )
 
     class Meta:
@@ -156,7 +153,13 @@ class Workspace(models.Model):
         ordering = ["-created_at"]
 
     def __str__(self):
-        return self.workspace_name + " - " + self.owner.first_name + " " + self.owner.last_name
+        return (
+            self.workspace_name
+            + " - "
+            + self.owner.first_name
+            + " "
+            + self.owner.last_name
+        )
 
 
 class Membership(models.Model):
@@ -165,17 +168,31 @@ class Membership(models.Model):
     (vários workspaces do mesmo gestor ou de gestores diferentes).
     """
 
+    ROLE_USER = "user"
+    ROLE_MODERATOR = "moderator"
+
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="memberships")
-    workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE, related_name="memberships")
+    workspace = models.ForeignKey(
+        Workspace, on_delete=models.CASCADE, related_name="memberships"
+    )
 
     role = models.CharField(
         max_length=20,
         choices=[
             ("admin", "Admin"),
             ("manager", "Manager"),
-            ("user", "User"),
+            (ROLE_MODERATOR, "Moderador"),
+            (ROLE_USER, "User"),
         ],
-        default="user"
+        default=ROLE_USER,
+    )
+    permissions = models.JSONField(
+        default=list,
+        blank=True,
+        help_text=(
+            "Permissões do moderador por setor, no formato 'setor.view' ou 'setor.manage' "
+            "(registro em app/workspace_access.py). Vazio para membros comuns."
+        ),
     )
 
     created_at = models.DateTimeField(auto_now_add=True)
@@ -227,7 +244,8 @@ class EmployeeProfile(models.Model):
                 name="app_employeeprofile_user_workspace_uniq",
             ),
             _check_constraint(
-                predicate=Q(termination_date__isnull=True) | Q(termination_date__gte=models.F("hire_date")),
+                predicate=Q(termination_date__isnull=True)
+                | Q(termination_date__gte=models.F("hire_date")),
                 name="app_employeeprofile_termination_after_hire",
             ),
         ]
@@ -238,15 +256,29 @@ class EmployeeProfile(models.Model):
         super().clean()
         errors: dict[str, str] = {}
         if self.termination_date and self.termination_date < self.hire_date:
-            errors["termination_date"] = "A data de desligamento não pode ser menor que a data de admissão."
-        if self.employment_status == self.EmploymentStatus.TERMINATED and not self.termination_date:
-            errors["termination_date"] = "Informe a data de desligamento para status desligado."
-        if self.termination_date and self.employment_status != self.EmploymentStatus.TERMINATED:
-            errors["employment_status"] = "Use status desligado quando houver data de desligamento."
+            errors["termination_date"] = (
+                "A data de desligamento não pode ser menor que a data de admissão."
+            )
+        if (
+            self.employment_status == self.EmploymentStatus.TERMINATED
+            and not self.termination_date
+        ):
+            errors["termination_date"] = (
+                "Informe a data de desligamento para status desligado."
+            )
+        if (
+            self.termination_date
+            and self.employment_status != self.EmploymentStatus.TERMINATED
+        ):
+            errors["employment_status"] = (
+                "Use status desligado quando houver data de desligamento."
+            )
         if self.current_job_role_id and self.workspace_id:
             role = self.current_job_role
             if role is not None and role.workspace_id != self.workspace_id:
-                errors["current_job_role"] = "O cargo atual deve pertencer ao mesmo workspace do vínculo."
+                errors["current_job_role"] = (
+                    "O cargo atual deve pertencer ao mesmo workspace do vínculo."
+                )
         if errors:
             raise ValidationError(errors)
 
@@ -258,7 +290,10 @@ class EmployeeProfile(models.Model):
             .order_by("-start_date", "-pk")
             .first()
         )
-        if active_history is not None and active_history.job_role_id != self.current_job_role_id:
+        if (
+            active_history is not None
+            and active_history.job_role_id != self.current_job_role_id
+        ):
             self.current_job_role_id = active_history.job_role_id
             type(self).objects.filter(pk=self.pk).update(
                 current_job_role_id=active_history.job_role_id,
@@ -274,7 +309,9 @@ class EmployeeProfile(models.Model):
             .order_by("-start_date", "-pk")
             .first()
         )
-        self.current_job_role = current_job.job_role if current_job is not None else None
+        self.current_job_role = (
+            current_job.job_role if current_job is not None else None
+        )
         if save:
             self.save(update_fields=["current_job_role", "updated_at"])
 
@@ -357,7 +394,8 @@ class JobHistory(models.Model):
                 name="app_jobhistory_single_current_job_per_profile",
             ),
             _check_constraint(
-                predicate=Q(end_date__isnull=True) | Q(end_date__gte=models.F("start_date")),
+                predicate=Q(end_date__isnull=True)
+                | Q(end_date__gte=models.F("start_date")),
                 name="app_jobhistory_end_after_start",
             ),
         ]
@@ -371,8 +409,13 @@ class JobHistory(models.Model):
             errors["end_date"] = "A data final não pode ser anterior à data inicial."
         if self.job_role_id and self.employee_profile_id:
             role = self.job_role
-            if role is not None and role.workspace_id != self.employee_profile.workspace_id:
-                errors["job_role"] = "O cargo deve pertencer ao mesmo workspace do vínculo."
+            if (
+                role is not None
+                and role.workspace_id != self.employee_profile.workspace_id
+            ):
+                errors["job_role"] = (
+                    "O cargo deve pertencer ao mesmo workspace do vínculo."
+                )
         if errors:
             raise ValidationError(errors)
 
@@ -392,18 +435,20 @@ class JobHistory(models.Model):
 
 
 class CompensationHistory(models.Model):
-    """Histórico de remuneração mensal/horista por vínculo."""
+    """Histórico de remuneração por vínculo: salário fixo ou por hora (variável)."""
 
     class CompensationType(models.TextChoices):
-        MONTHLY = "monthly", "Mensal"
-        HOURLY = "hourly", "Por hora"
+        MONTHLY = "monthly", "Salário fixo"
+        HOURLY = "hourly", "Por hora (variável)"
 
     employee_profile = models.ForeignKey(
         EmployeeProfile,
         on_delete=models.CASCADE,
         related_name="compensation_history_entries",
     )
-    compensation_type = models.CharField(max_length=20, choices=CompensationType.choices)
+    compensation_type = models.CharField(
+        max_length=20, choices=CompensationType.choices
+    )
     monthly_salary = models.DecimalField(
         max_digits=12,
         decimal_places=2,
@@ -418,19 +463,17 @@ class CompensationHistory(models.Model):
         blank=True,
         validators=[MinValueValidator(Decimal("0.01"))],
     )
-    monthly_salary_is_fixed = models.BooleanField(
-        null=True,
-        blank=True,
-        verbose_name="Salário mensal fixo",
-        help_text="Somente para tipo mensal: se verdadeiro, o valor-hora deriva do salário e das horas previstas no mês.",
-    )
-    monthly_reference_hours = models.DecimalField(
+    estimated_monthly_hours = models.DecimalField(
         max_digits=10,
         decimal_places=2,
         null=True,
         blank=True,
         validators=[MinValueValidator(Decimal("0.01"))],
-        help_text="Somente para mensal não fixo: base mensal de horas para calcular o valor-hora (ex.: 160).",
+        verbose_name="Horas estimadas por mês",
+        help_text=(
+            "Estimativa de horas trabalhadas no mês. No salário fixo, o valor-hora é o salário base "
+            "dividido por estas horas; no valor por hora, serve só para estimar o total mensal."
+        ),
     )
     start_date = models.DateField()
     end_date = models.DateField(null=True, blank=True)
@@ -445,7 +488,8 @@ class CompensationHistory(models.Model):
                 name="app_compensationhistory_single_current_compensation_per_profile",
             ),
             _check_constraint(
-                predicate=Q(end_date__isnull=True) | Q(end_date__gte=models.F("start_date")),
+                predicate=Q(end_date__isnull=True)
+                | Q(end_date__gte=models.F("start_date")),
                 name="app_compensationhistory_end_after_start",
             ),
         ]
@@ -459,31 +503,22 @@ class CompensationHistory(models.Model):
             errors["end_date"] = "A data final não pode ser anterior à data inicial."
         if self.compensation_type == self.CompensationType.HOURLY:
             if self.hourly_rate is None:
-                errors["hourly_rate"] = "Informe o valor por hora para remuneração por hora."
+                errors["hourly_rate"] = "Informe o valor por hora."
             if self.monthly_salary is not None:
-                errors["monthly_salary"] = "Não informe salário mensal para remuneração por hora."
-            if self.monthly_salary_is_fixed is not None:
-                errors["monthly_salary_is_fixed"] = "Não use este campo para remuneração por hora."
-            if self.monthly_reference_hours is not None:
-                errors["monthly_reference_hours"] = "Não informe horas base mensais para remuneração por hora."
+                errors["monthly_salary"] = (
+                    "Não informe salário base para remuneração por hora."
+                )
         elif self.compensation_type == self.CompensationType.MONTHLY:
             if self.monthly_salary is None:
-                errors["monthly_salary"] = "Informe o salário mensal para remuneração mensal."
+                errors["monthly_salary"] = "Informe o salário base."
             if self.hourly_rate is not None:
-                errors["hourly_rate"] = "Não informe valor por hora para remuneração mensal."
-            if self.monthly_salary_is_fixed is True:
-                if self.monthly_reference_hours is not None:
-                    errors["monthly_reference_hours"] = (
-                        "Não informe horas base mensais quando o salário mensal é fixo (usa expediente do mês)."
-                    )
-            elif self.monthly_salary_is_fixed is False:
-                if self.monthly_reference_hours is None or self.monthly_reference_hours <= 0:
-                    errors["monthly_reference_hours"] = (
-                        "Informe as horas base mensais (maior que zero) para remuneração mensal não fixa."
-                    )
-            else:
-                errors["monthly_salary_is_fixed"] = (
-                    "Indique se o salário mensal é fixo (usa expediente) ou não fixo (usa horas base contratuais)."
+                errors["hourly_rate"] = "Não informe valor por hora para salário fixo."
+            if (
+                self.estimated_monthly_hours is None
+                or self.estimated_monthly_hours <= 0
+            ):
+                errors["estimated_monthly_hours"] = (
+                    "Informe as horas estimadas por mês (maior que zero) para o salário fixo."
                 )
         if errors:
             raise ValidationError(errors)
@@ -491,6 +526,32 @@ class CompensationHistory(models.Model):
     def save(self, *args, **kwargs) -> None:
         self.full_clean()
         super().save(*args, **kwargs)
+
+    @property
+    def estimated_hourly_rate(self) -> Decimal | None:
+        """Salário fixo: valor-hora derivado (salário base ÷ horas estimadas)."""
+        if (
+            self.compensation_type != self.CompensationType.MONTHLY
+            or self.monthly_salary is None
+            or not self.estimated_monthly_hours
+        ):
+            return None
+        return (self.monthly_salary / self.estimated_monthly_hours).quantize(
+            Decimal("0.01")
+        )
+
+    @property
+    def estimated_monthly_total(self) -> Decimal | None:
+        """Por hora: total mensal estimado (valor hora × horas estimadas), quando informadas."""
+        if (
+            self.compensation_type != self.CompensationType.HOURLY
+            or self.hourly_rate is None
+            or not self.estimated_monthly_hours
+        ):
+            return None
+        return (self.hourly_rate * self.estimated_monthly_hours).quantize(
+            Decimal("0.01")
+        )
 
     def __str__(self):
         return f"{self.employee_profile.user.email} - {self.get_compensation_type_display()}"
@@ -504,7 +565,9 @@ class FinancialEntryQuerySet(models.QuerySet):
         return self.filter(flow_type=FinancialEntry.FlowType.OUTFLOW)
 
     def approved_outflows(self):
-        return self.outflows().filter(approval_status=FinancialEntry.ApprovalStatus.APPROVED)
+        return self.outflows().filter(
+            approval_status=FinancialEntry.ApprovalStatus.APPROVED
+        )
 
     def effective_for_balance(self):
         return self.filter(
@@ -659,26 +722,48 @@ class FinancialEntry(models.Model):
         super().clean()
         errors: dict[str, str] = {}
 
-        if self.client_id and self.workspace_id and self.client.workspace_id != self.workspace_id:
-            errors["client"] = "O cliente deve pertencer ao mesmo workspace do lançamento."
+        if (
+            self.client_id
+            and self.workspace_id
+            and self.client.workspace_id != self.workspace_id
+        ):
+            errors["client"] = (
+                "O cliente deve pertencer ao mesmo workspace do lançamento."
+            )
 
-        if self.project_id and self.workspace_id and self.project.workspace_id != self.workspace_id:
-            errors["project"] = "O projeto deve pertencer ao mesmo workspace do lançamento."
+        if (
+            self.project_id
+            and self.workspace_id
+            and self.project.workspace_id != self.workspace_id
+        ):
+            errors["project"] = (
+                "O projeto deve pertencer ao mesmo workspace do lançamento."
+            )
 
-        if self.client_id and self.project_id and self.project.client_id != self.client_id:
+        if (
+            self.client_id
+            and self.project_id
+            and self.project.client_id != self.client_id
+        ):
             errors["project"] = "O projeto deve pertencer ao cliente informado."
 
         if self.entry_kind == self.EntryKind.TIME_ENTRY_COST:
             if self.flow_type != self.FlowType.OUTFLOW:
                 errors["flow_type"] = "Custo de apontamento deve ser uma saída."
             if not self.time_entry_id:
-                errors["time_entry"] = "Informe o apontamento de origem para custo automático."
+                errors["time_entry"] = (
+                    "Informe o apontamento de origem para custo automático."
+                )
             if self.reversal_of_id:
-                errors["reversal_of"] = "Custo automático não pode apontar para um estorno."
+                errors["reversal_of"] = (
+                    "Custo automático não pode apontar para um estorno."
+                )
 
         if self.entry_kind == self.EntryKind.REVERSAL:
             if not self.reversal_of_id:
-                errors["reversal_of"] = "Informe o lançamento original para gerar estorno."
+                errors["reversal_of"] = (
+                    "Informe o lançamento original para gerar estorno."
+                )
             elif self.reversal_of_id == self.pk:
                 errors["reversal_of"] = "Um lançamento não pode estornar a si mesmo."
 
@@ -688,11 +773,15 @@ class FinancialEntry(models.Model):
         if self.reversal_of_id:
             original = self.reversal_of
             if original is not None and self.flow_type == original.flow_type:
-                errors["flow_type"] = "O estorno deve ter fluxo oposto ao lançamento original."
+                errors["flow_type"] = (
+                    "O estorno deve ter fluxo oposto ao lançamento original."
+                )
 
         if self.flow_type == self.FlowType.INFLOW:
             if self.approval_status != self.ApprovalStatus.NOT_REQUIRED:
-                errors["approval_status"] = "Entradas não passam por fluxo de aprovação."
+                errors["approval_status"] = (
+                    "Entradas não passam por fluxo de aprovação."
+                )
         else:
             if self.approval_status == self.ApprovalStatus.NOT_REQUIRED:
                 errors["approval_status"] = "Saídas devem usar status de aprovação."
@@ -701,13 +790,17 @@ class FinancialEntry(models.Model):
             if not self.approved_at:
                 errors["approved_at"] = "Informe a data de aprovação."
             if self.rejected_by_id or self.rejected_at:
-                errors["rejected_by"] = "Lançamento aprovado não pode ter dados de reprovação."
+                errors["rejected_by"] = (
+                    "Lançamento aprovado não pode ter dados de reprovação."
+                )
 
         if self.approval_status == self.ApprovalStatus.REJECTED:
             if not self.rejected_at:
                 errors["rejected_at"] = "Informe a data de reprovação."
             if self.approved_by_id or self.approved_at:
-                errors["approved_by"] = "Lançamento reprovado não pode ter dados de aprovação."
+                errors["approved_by"] = (
+                    "Lançamento reprovado não pode ter dados de aprovação."
+                )
 
         if errors:
             raise ValidationError(errors)
@@ -798,22 +891,34 @@ class BudgetGoal(models.Model):
         super().clean()
         errors: dict[str, str] = {}
 
-        if self.client_id and self.workspace_id and self.client.workspace_id != self.workspace_id:
+        if (
+            self.client_id
+            and self.workspace_id
+            and self.client.workspace_id != self.workspace_id
+        ):
             errors["client"] = "O cliente deve pertencer ao mesmo workspace da meta."
 
-        if self.project_id and self.workspace_id and self.project.workspace_id != self.workspace_id:
+        if (
+            self.project_id
+            and self.workspace_id
+            and self.project.workspace_id != self.workspace_id
+        ):
             errors["project"] = "O projeto deve pertencer ao mesmo workspace da meta."
 
-        if self.client_id and self.project_id and self.project.client_id != self.client_id:
+        if (
+            self.client_id
+            and self.project_id
+            and self.project.client_id != self.client_id
+        ):
             errors["project"] = "O projeto deve pertencer ao cliente informado."
 
         if self.desired_target_amount < self.minimum_target_amount:
-            errors["desired_target_amount"] = "A meta desejada não pode ser menor que a meta mínima."
-
-        if self.desired_target_date < self.minimum_target_date:
-            errors["desired_target_date"] = (
-                "A data da meta desejada não pode ser anterior à data da meta mínima."
+            errors["desired_target_amount"] = (
+                "A meta desejada não pode ser menor que a meta mínima."
             )
+
+        # ``minimum_target_date`` é a data limite; a data desejada costuma ser anterior a ela,
+        # por isso não há regra de ordem entre as duas.
 
         if errors:
             raise ValidationError(errors)
@@ -962,7 +1067,9 @@ class Department(models.Model):
 class UserDepartment(models.Model):
     """Permite histórico de realocação e departamento principal por workspace."""
 
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="user_departments")
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="user_departments"
+    )
     workspace = models.ForeignKey(
         Workspace,
         on_delete=models.CASCADE,
@@ -1104,7 +1211,11 @@ class Project(models.Model):
 
     def clean(self) -> None:
         super().clean()
-        if self.client_id and self.workspace_id and self.client.workspace_id != self.workspace_id:
+        if (
+            self.client_id
+            and self.workspace_id
+            and self.client.workspace_id != self.workspace_id
+        ):
             raise ValidationError(
                 {"client": "O cliente deve pertencer ao mesmo workspace do projeto."}
             )
@@ -1168,7 +1279,11 @@ class UserClient(models.Model):
 
     def clean(self) -> None:
         super().clean()
-        if self.client_id and self.workspace_id and self.client.workspace_id != self.workspace_id:
+        if (
+            self.client_id
+            and self.workspace_id
+            and self.client.workspace_id != self.workspace_id
+        ):
             raise ValidationError(
                 {"client": "O cliente deve pertencer ao workspace informado."}
             )
@@ -1212,7 +1327,11 @@ class UserProject(models.Model):
 
     def clean(self) -> None:
         super().clean()
-        if self.project_id and self.workspace_id and self.project.workspace_id != self.workspace_id:
+        if (
+            self.project_id
+            and self.workspace_id
+            and self.project.workspace_id != self.workspace_id
+        ):
             raise ValidationError(
                 {"project": "O projeto deve pertencer ao workspace informado."}
             )
@@ -1255,7 +1374,9 @@ class TimeEntry(models.Model):
 
     _MAX_MINUTES_PER_DAY = 24 * 60
 
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="time_entries")
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="time_entries"
+    )
     workspace = models.ForeignKey(
         Workspace,
         on_delete=models.CASCADE,
@@ -1380,13 +1501,25 @@ class TimeEntry(models.Model):
         super().clean()
         errors: dict[str, str] = {}
 
-        if self.client_id and self.workspace_id and self.client.workspace_id != self.workspace_id:
+        if (
+            self.client_id
+            and self.workspace_id
+            and self.client.workspace_id != self.workspace_id
+        ):
             errors["client"] = "O cliente não pertence a este workspace."
 
-        if self.project_id and self.workspace_id and self.project.workspace_id != self.workspace_id:
+        if (
+            self.project_id
+            and self.workspace_id
+            and self.project.workspace_id != self.workspace_id
+        ):
             errors["project"] = "O projeto não pertence a este workspace."
 
-        if self.client_id and self.project_id and self.project.client_id != self.client_id:
+        if (
+            self.client_id
+            and self.project_id
+            and self.project.client_id != self.client_id
+        ):
             errors["project"] = "O projeto não pertence ao cliente selecionado."
 
         if self.task_id:
@@ -1395,7 +1528,11 @@ class TimeEntry(models.Model):
             elif self.task.project_id != self.project_id:
                 errors["task"] = "A tarefa não pertence ao projeto selecionado."
 
-        if self.department_id and self.workspace_id and self.department.workspace_id != self.workspace_id:
+        if (
+            self.department_id
+            and self.workspace_id
+            and self.department.workspace_id != self.workspace_id
+        ):
             errors["department"] = "O departamento não pertence a este workspace."
 
         is_draft = self.status == self.Status.DRAFT
@@ -1437,7 +1574,9 @@ class TimeEntry(models.Model):
         # --- salvo: validação por modo de entrada ---
         mode = self.entry_mode
         if mode == self.EntryMode.DURATION:
-            if not has_hours and not (self.duration_minutes is not None and self.duration_minutes > 0):
+            if not has_hours and not (
+                self.duration_minutes is not None and self.duration_minutes > 0
+            ):
                 errors["hours"] = "Informe horas ou duração em minutos."
         elif mode == self.EntryMode.TIME_RANGE:
             if not has_time_range:
@@ -1449,14 +1588,23 @@ class TimeEntry(models.Model):
                 or has_time_range
             )
             if not measurable:
-                errors["hours"] = "Finalize o cronômetro com duração ou intervalo de horários."
+                errors["hours"] = (
+                    "Finalize o cronômetro com duração ou intervalo de horários."
+                )
             if self.timer_started_at and self.timer_started_at.date() != self.date:
-                errors["date"] = "A data do apontamento deve ser a mesma do início do cronômetro."
+                errors["date"] = (
+                    "A data do apontamento deve ser a mesma do início do cronômetro."
+                )
         else:
             errors["entry_mode"] = "Modo de entrada inválido."
 
-        if self.duration_minutes is not None and self.duration_minutes > self._MAX_MINUTES_PER_DAY:
-            errors["duration_minutes"] = "Duração não pode exceder 24 horas no mesmo dia (MVP)."
+        if (
+            self.duration_minutes is not None
+            and self.duration_minutes > self._MAX_MINUTES_PER_DAY
+        ):
+            errors["duration_minutes"] = (
+                "Duração não pode exceder 24 horas no mesmo dia (MVP)."
+            )
 
         if has_hours and self.hours is not None and self.hours > Decimal("24"):
             errors["hours"] = "Horas não podem exceder 24 por apontamento (MVP)."
@@ -1466,7 +1614,11 @@ class TimeEntry(models.Model):
 
     def _assert_user_access(self) -> None:
         """Garante que o usuário do apontamento tem vínculos UserClient / UserProject."""
-        if self.status == self.Status.DRAFT and not self.client_id and not self.project_id:
+        if (
+            self.status == self.Status.DRAFT
+            and not self.client_id
+            and not self.project_id
+        ):
             return
         ws_id = self.workspace_id
         if self.client_id:
@@ -1476,7 +1628,9 @@ class TimeEntry(models.Model):
                 workspace_id=ws_id,
             ).exists()
             if not has_client:
-                raise PermissionDenied("Usuário sem permissão para este cliente neste workspace.")
+                raise PermissionDenied(
+                    "Usuário sem permissão para este cliente neste workspace."
+                )
         if self.project_id:
             has_project = UserProject.objects.filter(
                 user_id=self.user_id,
@@ -1484,7 +1638,9 @@ class TimeEntry(models.Model):
                 workspace_id=ws_id,
             ).exists()
             if not has_project:
-                raise PermissionDenied("Usuário sem permissão para este projeto neste workspace.")
+                raise PermissionDenied(
+                    "Usuário sem permissão para este projeto neste workspace."
+                )
 
     def save(
         self,
@@ -1505,7 +1661,9 @@ class TimeEntry(models.Model):
             if sync_financial and self.status == self.Status.SAVED:
                 from app.financial import sync_time_entry_financial_entry
 
-                sync_time_entry_financial_entry(self, actor=financial_actor or self.user)
+                sync_time_entry_financial_entry(
+                    self, actor=financial_actor or self.user
+                )
 
     def delete(
         self,
@@ -1518,7 +1676,9 @@ class TimeEntry(models.Model):
             if sync_financial and self.status == self.Status.SAVED:
                 from app.financial import reverse_time_entry_financial_entry
 
-                reverse_time_entry_financial_entry(self, actor=financial_actor or self.user)
+                reverse_time_entry_financial_entry(
+                    self, actor=financial_actor or self.user
+                )
             return super().delete(*args, **kwargs)
 
     def __str__(self):
@@ -1777,7 +1937,11 @@ class BoardCard(models.Model):
             ),
             models.UniqueConstraint(
                 fields=("workspace", "public_lane", "position"),
-                condition=Q(visibility="public", private_column__isnull=True, public_lane__isnull=False),
+                condition=Q(
+                    visibility="public",
+                    private_column__isnull=True,
+                    public_lane__isnull=False,
+                ),
                 name="app_boardcard_public_lane_workspace_position_uniq",
             ),
         ]
@@ -1794,12 +1958,16 @@ class BoardCard(models.Model):
 
         if self.visibility == self.Visibility.PRIVATE:
             if not self.private_column_id:
-                errors["private_column"] = "Card privado deve estar em uma coluna da lousa privada."
+                errors["private_column"] = (
+                    "Card privado deve estar em uma coluna da lousa privada."
+                )
             if self.public_lane:
                 errors["public_lane"] = "Card privado não pode ter coluna pública."
         elif self.visibility == self.Visibility.PUBLIC:
             if self.private_column_id:
-                errors["private_column"] = "Card público não pode referenciar coluna privada."
+                errors["private_column"] = (
+                    "Card público não pode referenciar coluna privada."
+                )
             if not self.public_lane:
                 errors["public_lane"] = "Card público deve indicar a coluna pública."
 
@@ -1807,7 +1975,9 @@ class BoardCard(models.Model):
             col = self.private_column
             if col is not None:
                 if self.workspace_id and col.workspace_id != self.workspace_id:
-                    errors["private_column"] = "A coluna deve pertencer ao mesmo workspace do card."
+                    errors["private_column"] = (
+                        "A coluna deve pertencer ao mesmo workspace do card."
+                    )
                 if self.created_by_id and col.user_id != self.created_by_id:
                     errors["private_column"] = (
                         "A coluna privada deve pertencer ao mesmo usuário criador do card."
@@ -1821,7 +1991,11 @@ class BoardCard(models.Model):
         if self.project_id and ws_id and self.project.workspace_id != ws_id:
             errors["project"] = "O projeto deve pertencer ao mesmo workspace do card."
 
-        if self.client_id and self.project_id and self.project.client_id != self.client_id:
+        if (
+            self.client_id
+            and self.project_id
+            and self.project.client_id != self.client_id
+        ):
             errors["project"] = "O projeto deve pertencer ao cliente informado."
 
         if self.task_id:
@@ -1833,18 +2007,30 @@ class BoardCard(models.Model):
         if self.budget_goal_id:
             bg = self.budget_goal
             if bg is not None and ws_id and bg.workspace_id != ws_id:
-                errors["budget_goal"] = "A meta deve pertencer ao mesmo workspace do card."
+                errors["budget_goal"] = (
+                    "A meta deve pertencer ao mesmo workspace do card."
+                )
             elif bg is not None and bg.visibility != BudgetGoal.Visibility.PUBLIC:
-                errors["budget_goal"] = "Apenas metas públicas podem ser vinculadas no mural."
+                errors["budget_goal"] = (
+                    "Apenas metas públicas podem ser vinculadas no mural."
+                )
 
-        if self.assigned_department_id and ws_id and self.assigned_department.workspace_id != ws_id:
+        if (
+            self.assigned_department_id
+            and ws_id
+            and self.assigned_department.workspace_id != ws_id
+        ):
             errors["assigned_department"] = (
                 "O departamento atribuído deve pertencer ao mesmo workspace do card."
             )
 
         if self.assigned_user_id and ws_id:
-            if not Membership.objects.filter(user_id=self.assigned_user_id, workspace_id=ws_id).exists():
-                errors["assigned_user"] = "O usuário atribuído deve ser membro do workspace."
+            if not Membership.objects.filter(
+                user_id=self.assigned_user_id, workspace_id=ws_id
+            ).exists():
+                errors["assigned_user"] = (
+                    "O usuário atribuído deve ser membro do workspace."
+                )
 
         from app.mural_palette import validate_mural_color_key
 
@@ -1855,7 +2041,9 @@ class BoardCard(models.Model):
             if st is None:
                 errors["mural_status"] = "Status inválido."
             elif ws_id and st.workspace_id != ws_id:
-                errors["mural_status"] = "O status deve pertencer ao mesmo workspace do card."
+                errors["mural_status"] = (
+                    "O status deve pertencer ao mesmo workspace do card."
+                )
             elif not st.is_active:
                 prev_id: int | None = None
                 if self.pk:
@@ -1930,3 +2118,117 @@ class SubscriptionPlan(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class MemorizedTimeEntry(models.Model):
+    """
+    Pré-apontamento memorizado pelo membro para reutilizar depois.
+    Não é um apontamento: só guarda os campos que serão preenchidos de novo.
+    """
+
+    class EntryMode(models.TextChoices):
+        DURATION = "duration", "Duração"
+        TIME_RANGE = "time_range", "Intervalo"
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="memorized_time_entries",
+    )
+    workspace = models.ForeignKey(
+        Workspace,
+        on_delete=models.CASCADE,
+        related_name="memorized_time_entries",
+    )
+    entry_mode = models.CharField(max_length=20, choices=EntryMode.choices)
+    hours = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
+    start_time = models.TimeField(null=True, blank=True)
+    end_time = models.TimeField(null=True, blank=True)
+    client = models.ForeignKey(
+        "Client",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="memorized_time_entries",
+    )
+    project = models.ForeignKey(
+        "Project",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="memorized_time_entries",
+    )
+    task = models.ForeignKey(
+        "Task",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="memorized_time_entries",
+    )
+    entry_type = models.CharField(
+        max_length=24,
+        choices=TimeEntry.EntryType.choices,
+        blank=True,
+    )
+    description = models.TextField(blank=True)
+    is_overtime = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [
+            models.Index(fields=["user", "workspace"]),
+        ]
+        verbose_name = "Apontamento memorizado"
+        verbose_name_plural = "Apontamentos memorizados"
+
+    def clean(self) -> None:
+        super().clean()
+        errors: dict[str, str] = {}
+
+        if (
+            self.client_id
+            and self.workspace_id
+            and self.client.workspace_id != self.workspace_id
+        ):
+            errors["client"] = "O cliente não pertence a este workspace."
+        if (
+            self.project_id
+            and self.workspace_id
+            and self.project.workspace_id != self.workspace_id
+        ):
+            errors["project"] = "O projeto não pertence a este workspace."
+        if (
+            self.client_id
+            and self.project_id
+            and self.project.client_id != self.client_id
+        ):
+            errors["project"] = "O projeto não pertence ao cliente selecionado."
+        if self.task_id:
+            if not self.project_id:
+                errors["task"] = "Defina o projeto para associar uma tarefa."
+            elif self.task.project_id != self.project_id:
+                errors["task"] = "A tarefa não pertence ao projeto selecionado."
+
+        if self.entry_mode == self.EntryMode.DURATION:
+            if self.hours is None or self.hours <= 0:
+                errors["hours"] = "Informe um valor de horas maior que zero."
+        elif self.entry_mode == self.EntryMode.TIME_RANGE:
+            if self.start_time is None or self.end_time is None:
+                errors["end_time"] = "Informe horário de início e de fim."
+            elif self.end_time <= self.start_time:
+                errors["end_time"] = (
+                    "O horário de fim deve ser maior que o de início no mesmo dia."
+                )
+        else:
+            errors["entry_mode"] = "Modo de apontamento inválido para memorizar."
+
+        if errors:
+            raise ValidationError(errors)
+
+    def save(self, *args, **kwargs) -> None:
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.user.email} · {self.get_entry_mode_display()}"

@@ -61,6 +61,8 @@
                     data-day-detail-url="{% url 'user-time-entry-day-detail' %}"
                     data-manual-update-url-template="{% url 'user-time-entry-manual-update' pk=888001888 %}"
                     data-manual-delete-url-template="{% url 'user-time-entry-manual-delete' pk=888001888 %}"
+                    data-memorized-create-url="{% url 'user-time-entry-memorized-create' %}"
+                    data-memorized-delete-url-template="{% url 'user-time-entry-memorized-delete' pk=888001888 %}"
                 ></div>
 
                 {% if entry_form.configured and entry_form.template_name %}
@@ -267,10 +269,19 @@
         </div>
 
         <div class="spaceon-grid">
-            <article class="spaceon-card placeholder-card">
-                <h3>Apotamentos Memorizados</h3>
-                <p>Não há apontamentos memorizados no momento.</p>
+            <article class="spaceon-card q1-memorized-card" id="q1-memorized-card">
+                <header class="q1-card-header">
+                    <div class="q1-card-header__title">
+                        <i class="fas fa-bookmark" aria-hidden="true"></i>
+                        <h2>Apontamentos Memorizados</h2>
+                    </div>
+                </header>
+                <div class="q1-memorized-body">
+                    <p class="q1-memorized-empty" id="q1-memorized-empty"{% if memorized_entries %} hidden{% endif %}>Não há apontamentos memorizados no momento.</p>
+                    <ul class="q1-memorized-list" id="q1-memorized-list" role="list"></ul>
+                </div>
             </article>
+            {{ memorized_entries|json_script:"q1-memorized-entries-data" }}
         </div>
 
         <div class="spaceon-grid" id="q3-calendar-section-wrap">
@@ -294,8 +305,69 @@
                         <button type="button" id="q3-cal-today" class="q3-cal-nav-btn" aria-label="Ir para o mês atual" title="Mês atual (sua região)">
                             <i class="fas fa-sync-alt" aria-hidden="true"></i>
                         </button>
+                        <button
+                            type="button"
+                            class="q1-card-header__info"
+                            id="q3-calendar-info-open"
+                            aria-haspopup="dialog"
+                            aria-controls="q3-calendar-info-dialog"
+                            aria-label="Informações sobre o calendário"
+                        >
+                            <i class="fas fa-info-circle" aria-hidden="true"></i>
+                        </button>
                     </div>
                 </header>
+
+                <dialog id="q3-calendar-info-dialog" class="q1-pre-entry-dialog" aria-labelledby="q3-calendar-info-title">
+                    <div class="q1-pre-entry-dialog__panel">
+                        <div class="q1-pre-entry-dialog__head">
+                            <h3 id="q3-calendar-info-title">Sobre o calendário</h3>
+                            <button type="button" class="q1-pre-entry-dialog__close" id="q3-calendar-info-close" aria-label="Fechar">
+                                <i class="fas fa-times" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        <div class="q1-pre-entry-dialog__body">
+                            <section class="q1-pre-entry-dialog__section">
+                                <h4>Visão do mês</h4>
+                                <p>
+                                    O calendário mostra o mês atual. Use as setas para mudar de mês e o botão de atualizar para voltar ao mês de hoje.
+                                    Cada dia pode exibir a quantidade de apontamentos, o valor, a barra da meta diária e aniversários visíveis no workspace.
+                                </p>
+                            </section>
+                            <section class="q1-pre-entry-dialog__section">
+                                <h4>Consultar um dia</h4>
+                                <p>
+                                    Fora do modo de salvar, clique em um dia para abrir os apontamentos e eventos daquela data.
+                                    Ali você pode revisar, editar ou excluir lançamentos, conforme as permissões do seu departamento.
+                                </p>
+                            </section>
+                            <section class="q1-pre-entry-dialog__section">
+                                <h4>Salvar um apontamento</h4>
+                                <p>
+                                    Preencha o pré-apontamento e clique em <strong>Preparar apontamento</strong>.
+                                    O calendário entra no modo de escolha: clique no dia desejado para salvar.
+                                    A mensagem abaixo do título indica quando o calendário está pronto para esse clique.
+                                </p>
+                            </section>
+                            <section class="q1-pre-entry-dialog__section">
+                                <h4>Atalho Ctrl+Espaço</h4>
+                                <p>
+                                    <strong>Ctrl+Espaço</strong> prepara o apontamento, com o mesmo efeito do botão
+                                    <strong>Preparar apontamento</strong>. O atalho não dispara enquanto o foco estiver em um campo de texto
+                                    nem enquanto algum modal estiver aberto.
+                                </p>
+                            </section>
+                            <section class="q1-pre-entry-dialog__section">
+                                <h4>Atalho Esc</h4>
+                                <p>
+                                    <strong>Esc</strong> sai do modo de escolha do dia. Os dados do pré-apontamento continuam salvos no navegador;
+                                    use <strong>Preparar apontamento</strong> ou <strong>Ctrl+Espaço</strong> para escolher o dia de novo.
+                                    <strong>Esc</strong> também fecha este modal.
+                                </p>
+                            </section>
+                        </div>
+                    </div>
+                </dialog>
 
                 <p class="q3-calendar-status" id="q3-calendar-status" role="status"></p>
 
@@ -460,7 +532,13 @@
                         <h3>Histórico de Apontamentos</h3>
                     </div>
                     <div class="q4-history-header__actions">
-                        <button type="button" class="q4-history-header__toggle" aria-label="Expandir ou recolher histórico">
+                        <button
+                            type="button"
+                            class="q4-history-header__toggle"
+                            aria-label="Expandir ou recolher histórico"
+                            aria-expanded="true"
+                            aria-controls="q4-history-content"
+                        >
                             <i class="fas fa-chevron-up" aria-hidden="true"></i>
                         </button>
                         <button
@@ -511,7 +589,7 @@
                     </div>
                 </dialog>
 
-                <div class="q4-history-content">
+                <div class="q4-history-content" id="q4-history-content">
                     <section class="q4-panel q4-filters-panel" aria-label="Filtros do histórico">
                         <header class="q4-panel-header">
                             <i class="fas fa-filter" aria-hidden="true"></i>
@@ -663,7 +741,7 @@
                             Mostrando até {{ history_list_limit }} registros mais recentes que correspondem aos filtros. Afine os filtros para localizar apontamentos mais antigos.
                         </p>
                         {% endif %}
-                        <div class="q4-table-wrapper">
+                        <div class="q4-table-wrapper xp-scroll-themed">
                             <table class="q4-history-table">
                                 <thead>
                                     <tr>

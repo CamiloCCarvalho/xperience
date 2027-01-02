@@ -1,0 +1,63 @@
+{# Campos do formulário de remuneração (criar e editar). Recebe ``form``. #}
+<div class="config-grid config-grid-two" data-ch-form-fields>
+    {{ form.non_field_errors }}
+    <div class="config-field config-field-full">
+        {{ form.employee_profile.errors }}
+        <label for="{{ form.employee_profile.id_for_label }}">{{ form.employee_profile.label }}</label>
+        {{ form.employee_profile }}
+    </div>
+
+    <fieldset class="config-field config-field-full config-choice">
+        <legend>{{ form.compensation_type.label }}</legend>
+        {{ form.compensation_type.errors }}
+        <div class="config-choice__options">
+            {% for radio in form.compensation_type %}
+            <label class="config-choice__option" for="{{ radio.id_for_label }}">
+                {{ radio.tag }}
+                <span class="config-choice__text">
+                    <strong>{{ radio.choice_label }}</strong>
+                    {% if radio.data.value == "monthly" %}
+                    <small>Salário base por mês. As horas estimadas definem o valor-hora usado no custo dos apontamentos.</small>
+                    {% else %}
+                    <small>Paga por hora apontada. As horas do mês servem só para estimar o total.</small>
+                    {% endif %}
+                </span>
+            </label>
+            {% endfor %}
+        </div>
+    </fieldset>
+
+    <div class="config-field" data-ch-show="monthly">
+        {{ form.monthly_salary.errors }}
+        <label for="{{ form.monthly_salary.id_for_label }}">{{ form.monthly_salary.label }}</label>
+        {{ form.monthly_salary }}
+    </div>
+    <div class="config-field" data-ch-show="hourly">
+        {{ form.hourly_rate.errors }}
+        <label for="{{ form.hourly_rate.id_for_label }}">{{ form.hourly_rate.label }}</label>
+        {{ form.hourly_rate }}
+    </div>
+    <div class="config-field">
+        {{ form.estimated_monthly_hours.errors }}
+        <label for="{{ form.estimated_monthly_hours.id_for_label }}">
+            {{ form.estimated_monthly_hours.label }}
+            <span class="config-field-optional" data-ch-show="hourly">(opcional)</span>
+        </label>
+        {{ form.estimated_monthly_hours }}
+    </div>
+    <div class="config-field config-field-full config-field-hint">
+        <small>{{ form.estimated_monthly_hours.help_text }}</small>
+        <small data-ch-estimate aria-live="polite"></small>
+    </div>
+
+    <div class="config-field">
+        {{ form.start_date.errors }}
+        <label for="{{ form.start_date.id_for_label }}">{{ form.start_date.label }}</label>
+        {{ form.start_date }}
+    </div>
+    <div class="config-field">
+        {{ form.end_date.errors }}
+        <label for="{{ form.end_date.id_for_label }}">{{ form.end_date.label }}</label>
+        {{ form.end_date }}
+    </div>
+</div>

@@ -10,6 +10,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_GET, require_POST
 
+from app.compensation_pay import day_pay_totals_for_calendar
 from app.decorators import member_active_workspace_required, platform_member_required
 from app.forms import ManualTimeEntryForm, manual_time_entry_form_first_error
 from app.models import Department, Membership, TimeEntry, User, Workspace
@@ -21,11 +22,16 @@ from app.time_entry_manual import (
     json_payload_to_manual_form_data,
     manual_time_entry_json,
 )
+from app.time_entry_memorized import (
+    create_memorized_entry,
+    delete_memorized_entry,
+    list_memorized_entries,
+    memorized_entry_payload,
+)
 from app.time_entry_prepared import (
     create_duration_entry_from_calendar_payload,
     duration_entry_created_payload,
 )
-from app.compensation_pay import day_pay_totals_for_calendar
 from app.time_entry_timer import (
     _json_bool,
     assert_user_may_delete_time_entry,
@@ -43,7 +49,9 @@ def _json_error(message: str, status: int = 400) -> JsonResponse:
     return JsonResponse({"error": message}, status=status)
 
 
-_VALID_SCHEDULE_WEEKDAY_KEYS = frozenset({"mon", "tue", "wed", "thu", "fri", "sat", "sun"})
+_VALID_SCHEDULE_WEEKDAY_KEYS = frozenset(
+    {"mon", "tue", "wed", "thu", "fri", "sat", "sun"}
+)
 _DEFAULT_SCHEDULE_WORKING_DAYS = ["mon", "tue", "wed", "thu", "fri"]
 
 
@@ -68,7 +76,9 @@ def _workspace_member_user_ids(ws: Workspace) -> set[int]:
     return ids
 
 
-def _workspace_public_birthday_calendar_entries(ws: Workspace, viewer: User) -> list[dict[str, object]]:
+def _workspace_public_birthday_calendar_entries(
+    ws: Workspace, viewer: User
+) -> list[dict[str, object]]:
     """
     Colegas do workspace com data de nascimento e visibilidade pública no calendário
     (exclui o usuário que está vendo a tela).
@@ -91,7 +101,9 @@ def _workspace_public_birthday_calendar_entries(ws: Workspace, viewer: User) -> 
         if bd is None:
             continue
         display = (u.get_full_name() or "").strip() or u.email
-        rows.append({"month": int(bd.month), "day": int(bd.day), "display_name": display})
+        rows.append(
+            {"month": int(bd.month), "day": int(bd.day), "display_name": display}
+        )
     return rows
 
 
@@ -146,7 +158,9 @@ def time_entry_month_counts(request):
         if row["hours"] is not None:
             piece = Decimal(str(row["hours"]))
         elif row.get("duration_minutes"):
-            piece = (Decimal(int(row["duration_minutes"])) / Decimal(60)).quantize(Decimal("0.01"))
+            piece = (Decimal(int(row["duration_minutes"])) / Decimal(60)).quantize(
+                Decimal("0.01")
+            )
         by_hours[d] += piece
 
     by_date: dict[str, int] = {}
@@ -388,7 +402,9 @@ def prepared_entry_submit(request):
     ws = request.active_member_workspace
     data = _parse_json_body(request)
     if not data:
-        return _json_error("Envie um corpo JSON com date, hours e os campos do template.", status=400)
+        return _json_error(
+            "Envie um corpo JSON com date, hours e os campos do template.", status=400
+        )
     try:
         entry = create_duration_entry_from_calendar_payload(user, ws, data)
     except ValidationError as exc:
@@ -401,7 +417,9 @@ def prepared_entry_submit(request):
     )
 
 
-def _save_manual_time_entry_from_form(user: User, workspace, form: ManualTimeEntryForm) -> TimeEntry:
+def _save_manual_time_entry_from_form(
+    user: User, workspace, form: ManualTimeEntryForm
+) -> TimeEntry:
     department = get_member_primary_department(user, workspace)
     if department is None:
         raise ValidationError("Não há departamento atribuído a você neste workspace.")
@@ -422,7 +440,9 @@ def _save_manual_time_entry_from_form(user: User, workspace, form: ManualTimeEnt
     return entry
 
 
-def _update_manual_time_entry_from_form(entry: TimeEntry, form: ManualTimeEntryForm) -> TimeEntry:
+def _update_manual_time_entry_from_form(
+    entry: TimeEntry, form: ManualTimeEntryForm
+) -> TimeEntry:
     obj = form.save(commit=False)
     obj.status = TimeEntry.Status.SAVED
     obj.timer_started_at = None
@@ -445,7 +465,9 @@ def manual_time_entry_create(request):
     ws = request.active_member_workspace
     body = _parse_json_body(request)
     if not body:
-        return _json_error("Envie JSON com entry_mode, date e campos do modo escolhido.", status=400)
+        return _json_error(
+            "Envie JSON com entry_mode, date e campos do modo escolhido.", status=400
+        )
     data = json_payload_to_manual_form_data(body)
     if not data.get("entry_mode") or not data.get("date"):
         return _json_error("Informe entry_mode e date.", status=400)
@@ -458,7 +480,9 @@ def manual_time_entry_create(request):
         return _json_error(_format_validation_error(exc), status=400)
     except PermissionDenied as exc:
         return _json_error(str(exc), status=403)
-    return JsonResponse({"ok": True, "entry": manual_time_entry_json(entry)}, status=201)
+    return JsonResponse(
+        {"ok": True, "entry": manual_time_entry_json(entry)}, status=201
+    )
 
 
 @platform_member_required
@@ -495,7 +519,9 @@ def manual_time_entry_update(request, pk: int):
         return _json_error(_format_validation_error(exc), status=400)
     except PermissionDenied as exc:
         return _json_error(str(exc), status=403)
-    return JsonResponse({"ok": True, "entry": manual_time_entry_json(updated)}, status=200)
+    return JsonResponse(
+        {"ok": True, "entry": manual_time_entry_json(updated)}, status=200
+    )
 
 
 @platform_member_required
@@ -529,7 +555,9 @@ def timer_saved_complete_fields(request):
     ws = request.active_member_workspace
     data = _parse_json_body(request)
     if not data:
-        return _json_error("Envie JSON com entry_id e os campos do template.", status=400)
+        return _json_error(
+            "Envie JSON com entry_id e os campos do template.", status=400
+        )
     try:
         entry_id = int(data.get("entry_id") or 0)
     except (TypeError, ValueError):
@@ -547,4 +575,59 @@ def timer_saved_complete_fields(request):
         updated = complete_saved_timer_template_fields(user, ws, entry_id, data)
     except ValidationError as exc:
         return _json_error(_format_validation_error(exc), status=400)
-    return JsonResponse({"ok": True, "entry": manual_time_entry_json(updated)}, status=200)
+    return JsonResponse(
+        {"ok": True, "entry": manual_time_entry_json(updated)}, status=200
+    )
+
+
+def _memorized_list_payload(user: User, workspace: Workspace) -> list[dict]:
+    return [
+        memorized_entry_payload(entry)
+        for entry in list_memorized_entries(user, workspace)
+    ]
+
+
+@platform_member_required
+@member_active_workspace_required
+@require_POST
+def memorized_time_entry_create(request):
+    """Memoriza o pré-apontamento atual (JSON) para reutilizar depois."""
+    user = request.user
+    assert isinstance(user, User)
+    ws = request.active_member_workspace
+    body = _parse_json_body(request)
+    if not body:
+        return _json_error("Envie JSON com os campos do pré-apontamento.", status=400)
+    try:
+        entry, created = create_memorized_entry(user, ws, body)
+    except (TypeError, ValueError):
+        return _json_error("Workspace inválido.", status=400)
+    except ValidationError as exc:
+        return _json_error(_format_validation_error(exc), status=400)
+    return JsonResponse(
+        {
+            "ok": True,
+            "created": created,
+            "entry": memorized_entry_payload(entry),
+            "entries": _memorized_list_payload(user, ws),
+        },
+        status=201 if created else 200,
+    )
+
+
+@platform_member_required
+@member_active_workspace_required
+@require_POST
+def memorized_time_entry_delete(request, pk: int):
+    """Remove um apontamento memorizado do próprio usuário."""
+    user = request.user
+    assert isinstance(user, User)
+    ws = request.active_member_workspace
+    if not delete_memorized_entry(user, ws, pk):
+        return JsonResponse(
+            {"error": "Apontamento memorizado não encontrado."}, status=404
+        )
+    return JsonResponse(
+        {"ok": True, "entries": _memorized_list_payload(user, ws)},
+        status=200,
+    )

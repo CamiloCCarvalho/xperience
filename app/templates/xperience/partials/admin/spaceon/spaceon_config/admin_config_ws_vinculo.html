@@ -31,6 +31,7 @@
                                     {% endif %}
                                 </div>
                             </div>
+                            {% if workspace_access.manage.equipe and ep.user_id not in workspace_access.protected_user_ids %}
                             <div class="admin-tt-template-row__actions">
                                 <button
                                     type="button"
@@ -56,6 +57,7 @@
                                     </button>
                                 </form>
                             </div>
+                            {% endif %}
                         </li>
                         {% endfor %}
                     </ul>
@@ -63,12 +65,15 @@
                     <p class="config-empty-hint">Nenhum vínculo empregatício cadastrado ainda.</p>
                     {% endif %}
 
+                    {% if workspace_access.manage.equipe %}
                     <div class="admin-tt-create-actions">
                         <button type="button" class="btn-primary admin-tt-create-open-btn" id="admin-config-ep-create-open" aria-haspopup="dialog" aria-controls="admin-config-ep-create-dialog">
                             Novo vínculo
                         </button>
                     </div>
+                    {% endif %}
 
+                    {% if workspace_access.manage.equipe %}
                     <dialog
                         id="admin-config-ep-create-dialog"
                         class="admin-tt-edit-dialog"
@@ -102,7 +107,9 @@
                             </div>
                         </div>
                     </dialog>
+                    {% endif %}
 
+                    {% if workspace_access.manage.equipe %}
                     <dialog
                         id="admin-config-ep-edit-dialog"
                         class="admin-tt-edit-dialog"
@@ -137,6 +144,7 @@
                             </div>
                         </div>
                     </dialog>
+                    {% endif %}
 
                     {% if birthdays_preview %}
                     <h3 class="config-subheading">Próximos aniversários (prévia)</h3>

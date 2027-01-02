@@ -1,0 +1,34 @@
+<div class="auth-modal-overlay" id="login-modal" role="dialog" aria-modal="true" aria-labelledby="login-modal-title" aria-hidden="true" hidden style="position:fixed; inset:0; z-index:200; display:none; align-items:center; justify-content:center; padding:20px;">
+    <div class="auth-modal-panel auth-panel auth-panel-login auth-panel--access">
+        <div class="auth-modal-header">
+            <button type="button" class="auth-modal-close" data-auth-close="login-modal" aria-label="Fechar modal de login">
+                <i class="fas fa-times" aria-hidden="true"></i>
+            </button>
+        </div>
+        <p class="auth-panel-tag auth-panel-tag--access" style="display: none;">Acesso</p>
+        <h2 id="login-modal-title">Login</h2>
+        <p class="auth-panel-lead">Use o email e a senha da sua conta. <strong>Gestores</strong> vão para a área de gestão; <strong>membros</strong> passam pela escolha de workspace quando tiverem mais de um vínculo (ex.: duas empresas).</p>
+        <form class="auth-form" method="post" action="{% url 'public-home' %}">
+            {% csrf_token %}
+            <input type="hidden" name="form" value="login">
+            <label for="{{ login_form.email.id_for_label }}">{{ login_form.email.label }}</label>
+            {{ login_form.email }}
+            {% if login_form.email.errors %}
+            <p class="error">{{ login_form.email.errors|striptags }}</p>
+            {% endif %}
+
+            <label for="{{ login_form.password.id_for_label }}">{{ login_form.password.label }}</label>
+            {{ login_form.password }}
+            {% if login_form.password.errors %}
+            <p class="error">{{ login_form.password.errors|striptags }}</p>
+            {% endif %}
+
+            {% if login_form.non_field_errors %}
+            <p class="error">{{ login_form.non_field_errors|striptags }}</p>
+            {% endif %}
+
+            <button type="submit" class="btn-primary">Entrar</button>
+        </form>
+        <a class="auth-link" href="{% url 'password_reset' %}">Esqueceu sua senha?</a>
+    </div>
+</div>

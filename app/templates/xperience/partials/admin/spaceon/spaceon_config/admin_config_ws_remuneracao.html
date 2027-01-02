@@ -12,19 +12,22 @@
                     </button>
                 </header>
                 <div class="config-form">
-                    <p class="config-empty-hint config-empty-hint--top">Dados sensíveis: visíveis conforme permissão no workspace.</p>
+                    <p class="config-empty-hint config-empty-hint--top">Dados sensíveis: visíveis conforme permissão no workspace. As horas por mês são sempre uma estimativa.</p>
                     {% if compensation_history %}
                     <ul class="admin-tt-template-list" role="list">
                         {% for ch in compensation_history %}
                         <li class="admin-tt-template-row" role="listitem">
                             <div class="admin-tt-template-row__main">
-                                <span class="admin-tt-template-row__name">{{ ch.get_compensation_type_display }}</span>
+                                <span class="admin-tt-template-row__name">{{ ch.employee_profile.user.get_full_name|default:ch.employee_profile.user.email }}</span>
                                 <p class="admin-tt-entity-meta">{{ ch.employee_profile.user.email }}</p>
                                 <div class="admin-tt-template-row__badges">
-                                    {% if ch.compensation_type == "monthly" %}
-                                    <span class="admin-tt-pill admin-tt-pill--muted">Mensal {{ ch.monthly_salary|default:"—" }}</span>
-                                    {% else %}
-                                    <span class="admin-tt-pill admin-tt-pill--muted">Hora {{ ch.hourly_rate|default:"—" }}</span>
+                                    <span class="admin-tt-pill admin-tt-pill--info">{{ ch.get_compensation_type_display }}</span>
+                                    <span class="admin-tt-pill admin-tt-pill--hours">{{ ch.display_main_value }}</span>
+                                    {% if ch.estimated_monthly_hours != None %}
+                                    <span class="admin-tt-pill admin-tt-pill--muted">{{ ch.estimated_monthly_hours|floatformat:"-2" }} h/mês estimadas</span>
+                                    {% endif %}
+                                    {% if ch.display_estimate %}
+                                    <span class="admin-tt-pill admin-tt-pill--muted">{{ ch.display_estimate }}</span>
                                     {% endif %}
                                     <span class="admin-tt-pill admin-tt-pill--muted">Início {{ ch.start_date|date:"d/m/Y" }}</span>
                                     {% if ch.end_date %}
@@ -34,6 +37,7 @@
                                     {% endif %}
                                 </div>
                             </div>
+                            {% if workspace_access.manage.remuneracao and ch.employee_profile.user_id not in workspace_access.protected_user_ids %}
                             <div class="admin-tt-template-row__actions">
                                 <button
                                     type="button"
@@ -46,8 +50,7 @@
                                     data-compensation-type="{{ ch.compensation_type }}"
                                     data-monthly-salary="{% if ch.monthly_salary != None %}{{ ch.monthly_salary }}{% endif %}"
                                     data-hourly-rate="{% if ch.hourly_rate != None %}{{ ch.hourly_rate }}{% endif %}"
-                                    data-monthly-salary-is-fixed="{% if ch.monthly_salary_is_fixed == True %}true{% elif ch.monthly_salary_is_fixed == False %}false{% endif %}"
-                                    data-monthly-reference-hours="{% if ch.monthly_reference_hours != None %}{{ ch.monthly_reference_hours }}{% endif %}"
+                                    data-estimated-monthly-hours="{% if ch.estimated_monthly_hours != None %}{{ ch.estimated_monthly_hours }}{% endif %}"
                                     data-start-date="{{ ch.start_date|date:'Y-m-d' }}"
                                     data-end-date="{% if ch.end_date %}{{ ch.end_date|date:'Y-m-d' }}{% endif %}"
                                 >
@@ -62,6 +65,7 @@
                                     </button>
                                 </form>
                             </div>
+                            {% endif %}
                         </li>
                         {% endfor %}
                     </ul>
@@ -69,12 +73,15 @@
                     <p class="config-empty-hint">Nenhum histórico de remuneração cadastrado.</p>
                     {% endif %}
 
+                    {% if workspace_access.manage.remuneracao %}
                     <div class="admin-tt-create-actions">
                         <button type="button" class="btn-primary admin-tt-create-open-btn" id="admin-config-ch-create-open" aria-haspopup="dialog" aria-controls="admin-config-ch-create-dialog">
                             Nova remuneração
                         </button>
                     </div>
+                    {% endif %}
 
+                    {% if workspace_access.manage.remuneracao %}
                     <dialog
                         id="admin-config-ch-create-dialog"
                         class="admin-tt-edit-dialog"
@@ -92,15 +99,7 @@
                                 <form method="post" action="{% url 'admin-config' %}" class="config-form admin-tt-edit-dialog__form admin-tt-create-dialog-form">
                                     {% csrf_token %}
                                     <input type="hidden" name="action" value="create_compensation_history">
-                                    <div class="config-grid config-grid-two">
-                                        {% for field in compensation_history_form %}
-                                        <div class="config-field">
-                                            {{ field.errors }}
-                                            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-                                            {{ field }}
-                                        </div>
-                                        {% endfor %}
-                                    </div>
+                                    {% include "xperience/partials/admin/spaceon/spaceon_config/admin_config_ws_remuneracao_fields.html" with form=compensation_history_form %}
                                     <div class="config-actions">
                                         <button type="submit" class="config-btn-save">Salvar</button>
                                     </div>
@@ -108,7 +107,9 @@
                             </div>
                         </div>
                     </dialog>
+                    {% endif %}
 
+                    {% if workspace_access.manage.remuneracao %}
                     <dialog
                         id="admin-config-ch-edit-dialog"
                         class="admin-tt-edit-dialog"
@@ -127,15 +128,7 @@
                                     {% csrf_token %}
                                     <input type="hidden" name="action" value="update_compensation_history">
                                     <input type="hidden" name="compensation_history_id" value="{{ compensation_history_edit_target_id }}" id="admin-config-ch-edit-pk" />
-                                    <div class="config-grid config-grid-two">
-                                        {% for field in compensation_history_edit_form %}
-                                        <div class="config-field">
-                                            {{ field.errors }}
-                                            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-                                            {{ field }}
-                                        </div>
-                                        {% endfor %}
-                                    </div>
+                                    {% include "xperience/partials/admin/spaceon/spaceon_config/admin_config_ws_remuneracao_fields.html" with form=compensation_history_edit_form %}
                                     <div class="config-actions">
                                         <button type="submit" class="config-btn-save">Salvar alterações</button>
                                     </div>
@@ -143,6 +136,7 @@
                             </div>
                         </div>
                     </dialog>
+                    {% endif %}
                 </div>
             </article>
         </div>

@@ -133,8 +133,9 @@
                                 <thead>
                                     <tr>
                                         <th scope="col">Tipo de remuneração</th>
-                                        <th scope="col" class="acc-comp-th-num">Salário mensal</th>
+                                        <th scope="col" class="acc-comp-th-num">Salário base (mensal)</th>
                                         <th scope="col" class="acc-comp-th-num">Valor por hora</th>
+                                        <th scope="col" class="acc-comp-th-num">Horas estimadas/mês</th>
                                         <th scope="col">Início</th>
                                         <th scope="col">Fim</th>
                                     </tr>
@@ -145,6 +146,7 @@
                                         <td>{{ ch.get_compensation_type_display }}</td>
                                         <td class="acc-comp-td-num">{{ ch.monthly_salary|default:"—" }}</td>
                                         <td class="acc-comp-td-num">{{ ch.hourly_rate|default:"—" }}</td>
+                                        <td class="acc-comp-td-num">{{ ch.estimated_monthly_hours|default:"—" }}</td>
                                         <td>{{ ch.start_date|date:"d/m/Y" }}</td>
                                         <td>{{ ch.end_date|date:"d/m/Y"|default:"Vigente" }}</td>
                                     </tr>

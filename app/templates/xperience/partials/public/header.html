@@ -1,4 +1,4 @@
-{% load static %}
+{% load static public_auth %}
 <!-- public header -->
 <header class="header">
     <div class="header-container">
@@ -24,3 +24,7 @@
         </nav>
     </div>
 </header>
+{% if not hide_auth_buttons %}
+{% login_modal %}
+<script src="{% static 'xperience/js/public_home_auth_modal.js' %}?v=1" defer></script>
+{% endif %}

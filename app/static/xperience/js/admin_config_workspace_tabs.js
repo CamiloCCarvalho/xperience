@@ -4,7 +4,7 @@
  * Compat.: #admin-config-ws-fornecedores e hashes antigos fornecedores-* redirecionam para os novos ids.
  */
 (function () {
-    var PANEL_IDS = [
+    var ALL_PANEL_IDS = [
         "admin-config-ws-empresa",
         "admin-config-ws-caixa",
         "admin-config-ws-metas",
@@ -16,6 +16,11 @@
         "admin-config-ws-cargos",
         "admin-config-ws-remuneracao",
     ];
+
+    // Só as abas que o servidor renderizou: o moderador recebe apenas os setores liberados.
+    var PANEL_IDS = ALL_PANEL_IDS.filter(function (id) {
+        return document.getElementById(id) !== null;
+    });
 
     /** @type {Record<string, string>} */
     var LEGACY_HASH_MAP = {
@@ -38,6 +43,7 @@
         if (PANEL_IDS.indexOf(id) >= 0) {
             return id;
         }
+        // Hash ausente ou de uma aba não liberada: cai na primeira aba existente.
         return PANEL_IDS[0];
     }
 
@@ -120,11 +126,11 @@
 
     function init() {
         var stack = document.querySelector(".admin-config-ws-main .admin-tt-stack");
-        if (!stack) {
+        if (!stack || !PANEL_IDS.length) {
             return;
         }
         var force = stack.getAttribute("data-admin-config-force-hash");
-        if (force && window.location.hash !== force) {
+        if (force && PANEL_IDS.indexOf(force.replace(/^#/, "")) >= 0 && window.location.hash !== force) {
             window.location.hash = force;
         }
         sync();

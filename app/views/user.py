@@ -18,13 +18,11 @@ from app.decorators import member_active_workspace_required, platform_member_req
 from app.forms import UserBirthDateForm
 from app.models import (
     BudgetGoal,
-    Client,
     CompensationHistory,
     Department,
     EmployeeProfile,
     JobHistory,
     Membership,
-    Project,
     Task,
     TimeEntry,
     User,
@@ -35,6 +33,12 @@ from app.models import (
 )
 from app.mural_board_service import load_mural_payload
 from app.mural_palette import mural_palette_for_ui
+from app.time_entry_memorized import (
+    entry_access_querysets,
+    list_memorized_entries,
+    memorized_entry_payload,
+)
+from app.workspace_access import moderator_access
 from app.workspace_session import (
     member_workspaces_queryset,
     resolve_member_workspace,
@@ -203,13 +207,19 @@ def _member_history_entries(
         return None
 
     client_ids = set(
-        UserClient.objects.filter(user=user, workspace=ws).values_list("client_id", flat=True)
+        UserClient.objects.filter(user=user, workspace=ws).values_list(
+            "client_id", flat=True
+        )
     )
     project_ids = set(
-        UserProject.objects.filter(user=user, workspace=ws).values_list("project_id", flat=True)
+        UserProject.objects.filter(user=user, workspace=ws).values_list(
+            "project_id", flat=True
+        )
     )
     task_ids_allowed = set(
-        Task.objects.filter(project_id__in=project_ids, is_active=True).values_list("pk", flat=True)
+        Task.objects.filter(project_id__in=project_ids, is_active=True).values_list(
+            "pk", flat=True
+        )
     )
 
     selection: dict[str, Any] = {
@@ -250,11 +260,20 @@ def _member_history_entries(
     qs = (
         TimeEntry.objects.saved_only()
         .filter(user=user, workspace=ws)
-        .select_related("client", "project", "project__client", "task", "task__project", "department")
+        .select_related(
+            "client",
+            "project",
+            "project__client",
+            "task",
+            "task__project",
+            "department",
+        )
         .order_by("-date", "-pk")
     )
 
-    qs = _apply_history_date_filters(qs, selection["year"], selection["month"], selection["day"])
+    qs = _apply_history_date_filters(
+        qs, selection["year"], selection["month"], selection["day"]
+    )
 
     otp = selection["overtime_param"]
     if otp == "1":
@@ -313,6 +332,8 @@ def _member_area_context(request):
     ws = getattr(request, "active_member_workspace", None)
     if ws is not None:
         ctx["active_member_workspace"] = ws
+        # Moderador: libera o link "Gestão" do menu para as áreas que ele pode abrir.
+        ctx["member_management_access"] = moderator_access(request.user, ws)
     return ctx
 
 
@@ -359,41 +380,6 @@ def _entry_form_visibility(user: User, ws: Optional[Workspace]) -> dict[str, obj
     return base
 
 
-def _entry_access_querysets(user: User, ws: Workspace) -> dict[str, object]:
-    """
-    Clientes / projetos / tarefas que o membro pode usar nos apontamentos
-    (UserClient / UserProject no workspace ativo).
-    """
-    client_ids = UserClient.objects.filter(user=user, workspace=ws).values_list(
-        "client_id", flat=True
-    )
-    project_ids = UserProject.objects.filter(user=user, workspace=ws).values_list(
-        "project_id", flat=True
-    )
-    clients = (
-        Client.objects.filter(pk__in=client_ids, workspace=ws, is_active=True)
-        .order_by("name")
-    )
-    projects = (
-        Project.objects.filter(pk__in=project_ids, workspace=ws, is_active=True)
-        .select_related("client")
-        .order_by("client__name", "name")
-    )
-    tasks = (
-        Task.objects.filter(
-            project_id__in=project_ids,
-            is_active=True,
-        )
-        .select_related("project", "project__client")
-        .order_by("project__name", "name")
-    )
-    return {
-        "entry_clients": clients,
-        "entry_projects": projects,
-        "entry_tasks": tasks,
-    }
-
-
 @platform_member_required
 def user_workspaces(request):
     user = request.user
@@ -434,7 +420,11 @@ def user_home(request):
     ctx = _member_area_context(request)
     ws = ctx["active_member_workspace"]
     ctx["entry_form"] = _entry_form_visibility(request.user, ws)
-    ctx.update(_entry_access_querysets(request.user, ws))
+    ctx.update(entry_access_querysets(request.user, ws))
+    ctx["memorized_entries"] = [
+        memorized_entry_payload(entry)
+        for entry in list_memorized_entries(request.user, ws)
+    ]
     history_entries, history_meta = _member_history_entries(
         request, request.user, ws, ctx["entry_form"]
     )
@@ -459,13 +449,15 @@ def user_dashboard(request):
     user = request.user
     assert isinstance(user, User)
     ctx["mural"] = load_mural_payload(ws, user)
-    entry = _entry_access_querysets(user, ws)
+    entry = entry_access_querysets(user, ws)
     clients_meta = [{"id": c.pk, "name": c.name} for c in entry["entry_clients"]]
     projects_meta = [
-        {"id": p.pk, "name": p.name, "client_id": p.client_id} for p in entry["entry_projects"]
+        {"id": p.pk, "name": p.name, "client_id": p.client_id}
+        for p in entry["entry_projects"]
     ]
     tasks_meta = [
-        {"id": t.pk, "name": t.name, "project_id": t.project_id} for t in entry["entry_tasks"]
+        {"id": t.pk, "name": t.name, "project_id": t.project_id}
+        for t in entry["entry_tasks"]
     ]
     departments_meta = [
         {"id": d.pk, "name": d.name}
@@ -474,12 +466,17 @@ def user_dashboard(request):
     mem_ids = Membership.objects.filter(workspace=ws).values_list("user_id", flat=True)
     mural_users = User.objects.filter(pk__in=mem_ids).order_by("email")
     members_meta = [
-        {"id": u.pk, "label": ((u.get_full_name() or "").strip() or u.email)} for u in mural_users
+        {"id": u.pk, "label": ((u.get_full_name() or "").strip() or u.email)}
+        for u in mural_users
     ]
     goals_meta: list[dict[str, Any]] = []
-    for bg in BudgetGoal.public_for_workspace(workspace=ws).select_related("client", "project").order_by(
-        "-created_at",
-        "-pk",
+    for bg in (
+        BudgetGoal.public_for_workspace(workspace=ws)
+        .select_related("client", "project")
+        .order_by(
+            "-created_at",
+            "-pk",
+        )
     ):
         if bg.project_id:
             scope = bg.project.name
@@ -507,27 +504,31 @@ def user_dashboard(request):
             "muralData": reverse("user-mural-data"),
             "columnCreate": reverse("user-mural-column-create"),
             "columnsReorder": reverse("user-mural-columns-reorder"),
-            "columnUpdate": reverse("user-mural-column-update", kwargs={"column_id": pid}).replace(
-                str(pid), "{columnId}"
-            ),
-            "columnDelete": reverse("user-mural-column-delete", kwargs={"column_id": pid}).replace(
-                str(pid), "{columnId}"
-            ),
+            "columnUpdate": reverse(
+                "user-mural-column-update", kwargs={"column_id": pid}
+            ).replace(str(pid), "{columnId}"),
+            "columnDelete": reverse(
+                "user-mural-column-delete", kwargs={"column_id": pid}
+            ).replace(str(pid), "{columnId}"),
             "cardCreate": reverse("user-mural-card-create"),
-            "cardUpdate": reverse("user-mural-card-update", kwargs={"card_id": pid}).replace(str(pid), "{cardId}"),
-            "cardDelete": reverse("user-mural-card-delete", kwargs={"card_id": pid}).replace(str(pid), "{cardId}"),
-            "cardMoveToPublic": reverse("user-mural-card-move-to-public", kwargs={"card_id": pid}).replace(
-                str(pid), "{cardId}"
-            ),
-            "cardCopyToPrivate": reverse("user-mural-card-copy-to-private", kwargs={"card_id": pid}).replace(
-                str(pid), "{cardId}"
-            ),
-            "cardMovePrivate": reverse("user-mural-card-move-private", kwargs={"card_id": pid}).replace(
-                str(pid), "{cardId}"
-            ),
-            "cardReposition": reverse("user-mural-card-reposition", kwargs={"card_id": pid}).replace(
-                str(pid), "{cardId}"
-            ),
+            "cardUpdate": reverse(
+                "user-mural-card-update", kwargs={"card_id": pid}
+            ).replace(str(pid), "{cardId}"),
+            "cardDelete": reverse(
+                "user-mural-card-delete", kwargs={"card_id": pid}
+            ).replace(str(pid), "{cardId}"),
+            "cardMoveToPublic": reverse(
+                "user-mural-card-move-to-public", kwargs={"card_id": pid}
+            ).replace(str(pid), "{cardId}"),
+            "cardCopyToPrivate": reverse(
+                "user-mural-card-copy-to-private", kwargs={"card_id": pid}
+            ).replace(str(pid), "{cardId}"),
+            "cardMovePrivate": reverse(
+                "user-mural-card-move-private", kwargs={"card_id": pid}
+            ).replace(str(pid), "{cardId}"),
+            "cardReposition": reverse(
+                "user-mural-card-reposition", kwargs={"card_id": pid}
+            ).replace(str(pid), "{cardId}"),
         },
     }
     return render(request, page_user + "dashboard.html", context=ctx)
@@ -577,15 +578,24 @@ def user_account(request):
     current_job = None
     compensation_history = CompensationHistory.objects.none()
     if ws is not None:
-        employee_profile = EmployeeProfile.objects.filter(
-            user=user,
-            workspace=ws,
-        ).select_related("current_job_role").first()
+        employee_profile = (
+            EmployeeProfile.objects.filter(
+                user=user,
+                workspace=ws,
+            )
+            .select_related("current_job_role")
+            .first()
+        )
         if employee_profile is not None:
-            current_job = JobHistory.objects.filter(
-                employee_profile=employee_profile,
-                end_date__isnull=True,
-            ).select_related("job_role").order_by("-start_date", "-pk").first()
+            current_job = (
+                JobHistory.objects.filter(
+                    employee_profile=employee_profile,
+                    end_date__isnull=True,
+                )
+                .select_related("job_role")
+                .order_by("-start_date", "-pk")
+                .first()
+            )
             compensation_history = CompensationHistory.objects.filter(
                 employee_profile=employee_profile
             ).order_by("-start_date", "-pk")

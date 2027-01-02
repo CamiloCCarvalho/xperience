@@ -12,6 +12,7 @@ from app.models import User
 OLD_PASSWORD = "SenhaAntiga9"
 NEW_PASSWORD = "SenhaNovaForte8"
 RESET_LINK_RE = re.compile(r"https?://[^/]+(/password-reset/[^/\s]+/[^/\s]+/)")
+CSRF_TOKEN_RE = re.compile(rb'name="csrfmiddlewaretoken" value="[^"]+"')
 
 
 class PasswordResetFlowTests(TestCase):
@@ -72,7 +73,11 @@ class PasswordResetFlowTests(TestCase):
         known_done = self.client.get(self.done_url)
         unknown_done = self.client.get(self.done_url)
         self.assertEqual(known_done.status_code, 200)
-        self.assertEqual(known_done.content, unknown_done.content)
+        # O header público traz o modal de login, cujo token CSRF é mascarado a cada render.
+        self.assertEqual(
+            CSRF_TOKEN_RE.sub(b"", known_done.content),
+            CSRF_TOKEN_RE.sub(b"", unknown_done.content),
+        )
         self.assertContains(known_done, "Se existir uma conta com esse email")
 
     def test_user_can_set_new_password_and_log_in(self):
@@ -107,7 +112,10 @@ class PasswordResetFlowTests(TestCase):
     def test_invalid_token_cannot_change_password(self):
         uid = urlsafe_base64_encode(force_bytes(self.user.pk))
         response = self.client.get(
-            reverse("password_reset_confirm", kwargs={"uidb64": uid, "token": "token-invalido"}),
+            reverse(
+                "password_reset_confirm",
+                kwargs={"uidb64": uid, "token": "token-invalido"},
+            ),
         )
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Link inválido")

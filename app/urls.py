@@ -1,11 +1,6 @@
 from django.urls import path
+
 from app.views import admin, public, time_entry, user
-from app.views.password_reset import (
-    PublicPasswordResetCompleteView,
-    PublicPasswordResetConfirmView,
-    PublicPasswordResetDoneView,
-    PublicPasswordResetView,
-)
 from app.views.mural_admin import (
     mural_admin_card_copy_to_private,
     mural_admin_card_create,
@@ -26,8 +21,8 @@ from app.views.mural_admin import (
     mural_admin_status_update,
 )
 from app.views.mural_member import (
-    mural_member_card_create,
     mural_member_card_copy_to_private,
+    mural_member_card_create,
     mural_member_card_delete,
     mural_member_card_move_private,
     mural_member_card_move_to_public,
@@ -39,17 +34,30 @@ from app.views.mural_member import (
     mural_member_columns_reorder,
     mural_member_data,
 )
+from app.views.password_reset import (
+    PublicPasswordResetCompleteView,
+    PublicPasswordResetConfirmView,
+    PublicPasswordResetDoneView,
+    PublicPasswordResetView,
+)
 
 urlpatterns = [
-
     # public routes
     path("", public.home, name="public-home"),
     path("register/", public.register, name="public-register"),
-    path("register-admin-plan/", public.register_admin_plan, name="public-register-admin-plan"),
+    path(
+        "register-admin-plan/",
+        public.register_admin_plan,
+        name="public-register-admin-plan",
+    ),
     path("login/", public.login_view, name="public-login"),
     path("logout/", public.logout_view, name="public-logout"),
     path("password-reset/", PublicPasswordResetView.as_view(), name="password_reset"),
-    path("password-reset/done/", PublicPasswordResetDoneView.as_view(), name="password_reset_done"),
+    path(
+        "password-reset/done/",
+        PublicPasswordResetDoneView.as_view(),
+        name="password_reset_done",
+    ),
     path(
         "password-reset/<uidb64>/<token>/",
         PublicPasswordResetConfirmView.as_view(),
@@ -67,7 +75,6 @@ urlpatterns = [
     path("termos/", public.terms, name="public-terms"),
     path("contact/", public.contact, name="public-contact"),
     path("about/", public.about, name="public-about"),
-
     # user routes (membros da plataforma)
     path("user/workspaces/", user.user_workspaces, name="user-workspaces"),
     path("user/spaceon/home/", user.user_home, name="user-home"),
@@ -185,13 +192,28 @@ urlpatterns = [
         time_entry.manual_time_entry_delete,
         name="user-time-entry-manual-delete",
     ),
-
+    path(
+        "user/spaceon/time-entry/memorized/",
+        time_entry.memorized_time_entry_create,
+        name="user-time-entry-memorized-create",
+    ),
+    path(
+        "user/spaceon/time-entry/memorized/<int:pk>/delete/",
+        time_entry.memorized_time_entry_delete,
+        name="user-time-entry-memorized-delete",
+    ),
     # admin routes (administrador da plataforma, não Django admin)
     path("user_admin/workspaces/", admin.admin_workspaces, name="admin-workspaces"),
-    path("user_admin/workspaces/create/", admin.admin_workspaces_create, name="admin-workspaces-create"),
+    path(
+        "user_admin/workspaces/create/",
+        admin.admin_workspaces_create,
+        name="admin-workspaces-create",
+    ),
     path("user_admin/members/add/", admin.admin_members_add, name="admin-members-add"),
     path("user_admin/spaceon/home/", admin.admin_home, name="admin-home"),
-    path("user_admin/spaceon/dashboard/", admin.admin_dashboard, name="admin-dashboard"),
+    path(
+        "user_admin/spaceon/dashboard/", admin.admin_dashboard, name="admin-dashboard"
+    ),
     path("user_admin/spaceon/mural/", admin.admin_mural, name="admin-mural"),
     path("user_admin/spaceon/mural/data/", mural_admin_data, name="admin-mural-data"),
     path(

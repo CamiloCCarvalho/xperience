@@ -7,6 +7,7 @@
     <div class="admin-tt-tabbed-shell spaceon-card">
     <header class="admin-tt-tabs-strip">
     <nav class="admin-tt-tabs" role="tablist" aria-label="Templates, expedientes, departamentos e membros">
+        {% if workspace_access.view.estrutura %}
         <a
             href="#admin-tt-templates"
             class="admin-tt-tab admin-tt-tab--active"
@@ -15,6 +16,8 @@
             aria-controls="admin-tt-templates"
             aria-selected="true"
         >Templates</a>
+        {% endif %}
+        {% if workspace_access.view.estrutura %}
         <a
             href="#admin-tt-expedientes"
             class="admin-tt-tab"
@@ -23,6 +26,8 @@
             aria-controls="admin-tt-expedientes"
             aria-selected="false"
         >Expedientes</a>
+        {% endif %}
+        {% if workspace_access.view.estrutura %}
         <a
             href="#admin-tt-departamentos"
             class="admin-tt-tab"
@@ -31,17 +36,21 @@
             aria-controls="admin-tt-departamentos"
             aria-selected="false"
         >Departamentos</a>
+        {% endif %}
+        {% if workspace_access.view.equipe %}
         <a
             href="#admin-tt-membros"
-            class="admin-tt-tab"
+            class="admin-tt-tab{% if not workspace_access.view.estrutura %} admin-tt-tab--active{% endif %}"
             role="tab"
             id="tab-admin-tt-membros"
             aria-controls="admin-tt-membros"
-            aria-selected="false"
+            aria-selected="{% if workspace_access.view.estrutura %}false{% else %}true{% endif %}"
         >Membros</a>
+        {% endif %}
     </nav>
     </header>
 
+{% if workspace_access.view.estrutura %}
 <article
     id="admin-tt-templates"
     class="admin-tt-panel admin-tt-panel--active"
@@ -68,6 +77,7 @@
                         {% endif %}
                     </div>
                 </div>
+                {% if workspace_access.manage.estrutura %}
                 <div class="admin-tt-template-row__actions">
                     <button
                         type="button"
@@ -94,18 +104,22 @@
                         </button>
                     </form>
                 </div>
+                {% endif %}
             </li>
             {% endfor %}
         </ul>
         {% else %}
         <p class="admin-config-muted">Nenhum template ainda.</p>
         {% endif %}
+        {% if workspace_access.manage.estrutura %}
         <div class="admin-tt-create-actions">
             <button type="button" class="btn-primary admin-tt-create-open-btn" id="admin-tt-template-create-open" aria-haspopup="dialog" aria-controls="admin-tt-template-create-dialog">
                 Criar
             </button>
         </div>
+        {% endif %}
 
+        {% if workspace_access.manage.estrutura %}
         <dialog
             id="admin-tt-template-create-dialog"
             class="admin-tt-edit-dialog"
@@ -141,8 +155,10 @@
                 </div>
             </div>
         </dialog>
+        {% endif %}
 
         {% if time_templates %}
+        {% if workspace_access.manage.estrutura %}
         <dialog
             id="admin-tt-template-edit-dialog"
             class="admin-tt-edit-dialog"
@@ -178,9 +194,12 @@
             </div>
         </dialog>
         {% endif %}
+        {% endif %}
     </div>
 </article>
+{% endif %}
 
+{% if workspace_access.view.estrutura %}
 <article
     id="admin-tt-expedientes"
     class="admin-tt-panel"
@@ -209,6 +228,7 @@
                             <span class="admin-tt-pill admin-tt-pill--weekday">Folga Fixa · {% if s.has_fixed_days %}sim{% else %}não{% endif %}</span>
                         </div>
                     </div>
+                    {% if workspace_access.manage.estrutura %}
                     <div class="admin-tt-template-row__actions">
                         <button
                             type="button"
@@ -233,18 +253,22 @@
                             </button>
                         </form>
                     </div>
+                    {% endif %}
                 </li>
                 {% endfor %}
             </ul>
             {% else %}
             <p class="admin-config-muted">Nenhum expediente cadastrado.</p>
             {% endif %}
+            {% if workspace_access.manage.estrutura %}
             <div class="admin-tt-create-actions">
                 <button type="button" class="btn-primary admin-tt-create-open-btn" id="admin-sch-create-open" aria-haspopup="dialog" aria-controls="admin-sch-create-dialog">
                     Criar
                 </button>
             </div>
+            {% endif %}
 
+            {% if workspace_access.manage.estrutura %}
             <dialog
                 id="admin-sch-create-dialog"
                 class="admin-tt-edit-dialog"
@@ -283,8 +307,10 @@
                     </div>
                 </div>
             </dialog>
+            {% endif %}
 
             {% if work_schedules %}
+            {% if workspace_access.manage.estrutura %}
             <dialog
                 id="admin-sch-edit-dialog"
                 class="admin-tt-edit-dialog"
@@ -323,10 +349,13 @@
                 </div>
             </dialog>
             {% endif %}
+            {% endif %}
         </div>
     </div>
 </article>
+{% endif %}
 
+{% if workspace_access.view.estrutura %}
 <article
     id="admin-tt-departamentos"
     class="admin-tt-panel"
@@ -361,6 +390,7 @@
                             {% endif %}
                         </div>
                     </div>
+                    {% if workspace_access.manage.estrutura %}
                     <div class="admin-tt-template-row__actions">
                         <button
                             type="button"
@@ -387,18 +417,22 @@
                             </button>
                         </form>
                     </div>
+                    {% endif %}
                 </li>
                 {% endfor %}
             </ul>
             {% else %}
             <p class="admin-config-muted">Nenhum departamento.</p>
             {% endif %}
+            {% if workspace_access.manage.estrutura %}
             <div class="admin-tt-create-actions">
                 <button type="button" class="btn-primary admin-tt-create-open-btn" id="admin-dept-create-open" aria-haspopup="dialog" aria-controls="admin-dept-create-dialog">
                     Criar
                 </button>
             </div>
+            {% endif %}
 
+            {% if workspace_access.manage.estrutura %}
             <dialog
                 id="admin-dept-create-dialog"
                 class="admin-tt-edit-dialog"
@@ -430,8 +464,10 @@
                     </div>
                 </div>
             </dialog>
+            {% endif %}
 
             {% if departments %}
+            {% if workspace_access.manage.estrutura %}
             <dialog
                 id="admin-dept-edit-dialog"
                 class="admin-tt-edit-dialog"
@@ -463,16 +499,19 @@
                 </div>
             </dialog>
             {% endif %}
+            {% endif %}
         </div>
     </div>
 </article>
+{% endif %}
 
+{% if workspace_access.view.equipe %}
 <article
     id="admin-tt-membros"
-    class="admin-tt-panel"
+    class="admin-tt-panel{% if not workspace_access.view.estrutura %} admin-tt-panel--active{% endif %}"
     role="tabpanel"
     aria-labelledby="tab-admin-tt-membros"
-    aria-hidden="true"
+    aria-hidden="{% if workspace_access.view.estrutura %}true{% else %}false{% endif %}"
 >
     <div class="admin-tt-body">
         <p class="admin-config-muted">Usuários vinculados ao workspace. É possível manter histórico e múltiplos departamentos por membro.</p>
@@ -495,6 +534,7 @@
                                 <span class="admin-tt-pill admin-tt-pill--muted">Ativo</span>
                                 {% endif %}
                             </div>
+                            {% if row.manageable %}
                             <form method="post" class="admin-tt-template-del-form">
                                 {% csrf_token %}
                                 <input type="hidden" name="action" value="delete_user_department">
@@ -503,12 +543,14 @@
                                     <i class="fas fa-trash-alt" aria-hidden="true"></i>
                                 </button>
                             </form>
+                            {% endif %}
                         </li>
                         {% empty %}
                         <li class="admin-config-muted admin-tt-ud-links-empty">Nenhum departamento vinculado.</li>
                         {% endfor %}
                     </ul>
                 </div>
+                {% if row.manageable %}
                 <div class="admin-tt-template-row__actions admin-tt-member-row__actions">
                     <button
                         type="button"
@@ -524,13 +566,14 @@
                         <i class="fas fa-user-plus" aria-hidden="true"></i>
                     </button>
                 </div>
+                {% endif %}
             </li>
             {% endfor %}
         </ul>
         {% if not departments %}
         <p class="admin-config-muted">Crie ao menos um departamento na aba Departamentos para poder atribuir membros.</p>
         {% endif %}
-        {% if member_rows and departments %}
+        {% if member_rows and departments and workspace_access.manage.equipe %}
         <dialog
             id="admin-ud-assign-dialog"
             class="admin-tt-edit-dialog"
@@ -572,6 +615,7 @@
         {% endif %}
     </div>
 </article>
+{% endif %}
 
     </div>
 

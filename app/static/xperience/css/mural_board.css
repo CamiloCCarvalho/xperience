@@ -332,6 +332,35 @@
     color: #fff;
 }
 
+/* Botão de adicionar nas faixas verdes do mural: aqua com "+" à esquerda. */
+.member-mural-btn--add {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--xp-accent-aqua);
+    border-color: color-mix(in srgb, var(--xp-on-accent) 55%, transparent);
+    color: var(--xp-on-accent);
+    font-family: inherit;
+    white-space: nowrap;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.member-mural-btn--add i {
+    font-size: 11px;
+}
+
+.member-mural-btn--add:hover {
+    background: var(--xp-accent-aqua-hover);
+    border-color: color-mix(in srgb, var(--xp-on-accent) 80%, transparent);
+    transform: translateY(-1px);
+}
+
+.member-mural-btn--add:focus-visible {
+    outline: 2px solid var(--xp-on-accent);
+    outline-offset: 2px;
+}
+
 .member-mural-btn--small {
     padding: 6px 10px;
     font-size: 12px;

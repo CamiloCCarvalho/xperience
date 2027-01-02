@@ -1,6 +1,13 @@
 <div class="header-brand">
+    {% if workspace_access and not workspace_access.is_owner %}
+    <a href="{% url 'user-home' %}">
+        <span class="header-content-xperience">Xperience</span>
+    </a>
+    <span class="app-role-badge app-role-badge--admin" title="Moderador: áreas de gestão liberadas pelo gestor neste workspace">Moderação</span>
+    {% else %}
     <a href="{% url 'admin-workspaces' %}">
         <span class="header-content-xperience">Xperience</span>
     </a>
     <span class="app-role-badge app-role-badge--admin" title="Administrador da plataforma: gestão de workspaces e membros (não é o painel Django /admin/)">Gestão</span>
+    {% endif %}
 </div>

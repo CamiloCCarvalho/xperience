@@ -14,7 +14,7 @@
                         <div class="header-user-menu__sep" role="separator" aria-hidden="true"></div>
                         {% endif %}
                         <a
-                            href="{% url 'admin-account' %}"
+                            href="{% if workspace_access and not workspace_access.is_owner %}{% url 'user-account' %}{% else %}{% url 'admin-account' %}{% endif %}"
                             class="header-user-menu__item header-user-menu__account{% if request.resolver_match and request.resolver_match.url_name == 'admin-account' %} header-user-menu__item--current{% endif %}"
                             role="menuitem"
                         >

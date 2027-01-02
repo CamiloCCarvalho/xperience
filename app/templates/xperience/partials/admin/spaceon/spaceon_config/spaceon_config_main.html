@@ -7,6 +7,7 @@
         <div class="admin-tt-tabbed-shell spaceon-card admin-config-tabbed-shell">
             <header class="admin-tt-tabs-strip">
                 <nav class="admin-tt-tabs" role="tablist" aria-label="Seções do workspace">
+                    {% if workspace_access.is_owner %}
                     <a
                         href="#admin-config-ws-empresa"
                         class="admin-tt-tab admin-tt-tab--active"
@@ -15,6 +16,8 @@
                         aria-controls="admin-config-ws-empresa"
                         aria-selected="true"
                     >Empresa</a>
+                    {% endif %}
+                    {% if workspace_access.view.financeiro %}
                     <a
                         href="#admin-config-ws-caixa"
                         class="admin-tt-tab"
@@ -23,6 +26,8 @@
                         aria-controls="admin-config-ws-caixa"
                         aria-selected="false"
                     >Caixa</a>
+                    {% endif %}
+                    {% if workspace_access.view.financeiro %}
                     <a
                         href="#admin-config-ws-metas"
                         class="admin-tt-tab"
@@ -31,6 +36,8 @@
                         aria-controls="admin-config-ws-metas"
                         aria-selected="false"
                     >Metas</a>
+                    {% endif %}
+                    {% if workspace_access.view.cadastros %}
                     <a
                         href="#admin-config-ws-clientes"
                         class="admin-tt-tab"
@@ -39,6 +46,8 @@
                         aria-controls="admin-config-ws-clientes"
                         aria-selected="false"
                     >Clientes</a>
+                    {% endif %}
+                    {% if workspace_access.view.cadastros %}
                     <a
                         href="#admin-config-ws-projetos"
                         class="admin-tt-tab"
@@ -47,6 +56,8 @@
                         aria-controls="admin-config-ws-projetos"
                         aria-selected="false"
                     >Projetos</a>
+                    {% endif %}
+                    {% if workspace_access.view.cadastros %}
                     <a
                         href="#admin-config-ws-tarefas"
                         class="admin-tt-tab"
@@ -55,6 +66,8 @@
                         aria-controls="admin-config-ws-tarefas"
                         aria-selected="false"
                     >Tarefas</a>
+                    {% endif %}
+                    {% if workspace_access.view.equipe %}
                     <a
                         href="#admin-config-ws-membros"
                         class="admin-tt-tab"
@@ -63,6 +76,8 @@
                         aria-controls="admin-config-ws-membros"
                         aria-selected="false"
                     >Membros</a>
+                    {% endif %}
+                    {% if workspace_access.view.equipe %}
                     <a
                         href="#admin-config-ws-vinculo"
                         class="admin-tt-tab"
@@ -71,6 +86,8 @@
                         aria-controls="admin-config-ws-vinculo"
                         aria-selected="false"
                     >Vínculo empregatício</a>
+                    {% endif %}
+                    {% if workspace_access.view.equipe %}
                     <a
                         href="#admin-config-ws-cargos"
                         class="admin-tt-tab"
@@ -79,6 +96,8 @@
                         aria-controls="admin-config-ws-cargos"
                         aria-selected="false"
                     >Cargos</a>
+                    {% endif %}
+                    {% if workspace_access.view.remuneracao %}
                     <a
                         href="#admin-config-ws-remuneracao"
                         class="admin-tt-tab"
@@ -87,9 +106,11 @@
                         aria-controls="admin-config-ws-remuneracao"
                         aria-selected="false"
                     >Remuneração</a>
+                    {% endif %}
                 </nav>
             </header>
 
+        {% if workspace_access.is_owner %}
         <article class="admin-tt-panel admin-tt-panel--active" id="admin-config-ws-empresa" role="tabpanel" aria-labelledby="tab-admin-config-ws-empresa" aria-hidden="false">
             <div class="admin-tt-body">
             <div class="spaceon-grid">
@@ -185,7 +206,9 @@
             </div>
             </div>
         </article>
+        {% endif %}
 
+        {% if workspace_access.view.financeiro %}
         <article class="admin-tt-panel" id="admin-config-ws-caixa" role="tabpanel" aria-labelledby="tab-admin-config-ws-caixa" aria-hidden="true">
             <div class="admin-tt-body">
             <div class="spaceon-grid">
@@ -201,6 +224,7 @@
                 </header>
 
                 <div class="config-form">
+                    {% if workspace_access.manage.financeiro %}
                     <dialog
                         id="admin-config-cash-create-dialog"
                         class="admin-tt-edit-dialog admin-config-entity-dialog--project"
@@ -234,6 +258,7 @@
                             </div>
                         </div>
                     </dialog>
+                    {% endif %}
 
                     {% if financial_entries %}
                     {% if financial_review_entries %}
@@ -284,6 +309,7 @@
                                         </td>
                                         <td class="acf-sort-table__td acf-sort-table__td--actions">
                                             {% if item.flow_type == "outflow" %}
+                                            {% if workspace_access.manage.financeiro %}
                                             <div class="acf-sort-table__actions">
                                                 {% if item.approval_status != "processing" and item.approval_status != "approved" %}
                                                 <form method="post" action="{% url 'admin-config' %}" class="admin-tt-template-del-form">
@@ -316,6 +342,7 @@
                                                 </form>
                                                 {% endif %}
                                             </div>
+                                            {% endif %}
                                             {% else %}
                                             —
                                             {% endif %}
@@ -331,17 +358,21 @@
                     <p class="config-empty-hint">Nenhum lançamento financeiro cadastrado ainda.</p>
                     {% endif %}
 
+                    {% if workspace_access.manage.financeiro %}
                     <div class="admin-tt-create-actions">
                         <button type="button" class="btn-primary admin-tt-create-open-btn" id="admin-config-cash-create-open" aria-haspopup="dialog" aria-controls="admin-config-cash-create-dialog">
                             Adicionar lançamento
                         </button>
                     </div>
+                    {% endif %}
                 </div>
             </article>
             </div>
             </div>
         </article>
+        {% endif %}
 
+        {% if workspace_access.view.financeiro %}
         <article class="admin-tt-panel" id="admin-config-ws-metas" role="tabpanel" aria-labelledby="tab-admin-config-ws-metas" aria-hidden="true">
             <div class="admin-tt-body">
             <div class="spaceon-grid">
@@ -357,6 +388,7 @@
                 </header>
 
                 <div class="config-form">
+                    {% if workspace_access.manage.financeiro %}
                     <dialog
                         id="admin-config-goal-create-dialog"
                         class="admin-tt-edit-dialog admin-config-entity-dialog--project"
@@ -390,6 +422,7 @@
                             </div>
                         </div>
                     </dialog>
+                    {% endif %}
 
                     {% if budget_goals %}
                     <div class="acf-sort-table" data-acf-sort-table-root data-page-size="15">
@@ -400,7 +433,7 @@
                                         <th scope="col"><button type="button" class="acf-sort-table__th-btn" data-sort-key="scope">Escopo <span class="acf-sort-table__sort-icon fas fa-sort" aria-hidden="true"></span></button></th>
                                         <th scope="col"><button type="button" class="acf-sort-table__th-btn" data-sort-key="visibility">Visibilidade <span class="acf-sort-table__sort-icon fas fa-sort" aria-hidden="true"></span></button></th>
                                         <th scope="col"><button type="button" class="acf-sort-table__th-btn" data-sort-key="minamount">Meta mínima <span class="acf-sort-table__sort-icon fas fa-sort" aria-hidden="true"></span></button></th>
-                                        <th scope="col"><button type="button" class="acf-sort-table__th-btn" data-sort-key="mindate">Data mínima <span class="acf-sort-table__sort-icon fas fa-sort" aria-hidden="true"></span></button></th>
+                                        <th scope="col"><button type="button" class="acf-sort-table__th-btn" data-sort-key="mindate">Data limite <span class="acf-sort-table__sort-icon fas fa-sort" aria-hidden="true"></span></button></th>
                                         <th scope="col"><button type="button" class="acf-sort-table__th-btn" data-sort-key="desiredamount">Meta desejada <span class="acf-sort-table__sort-icon fas fa-sort" aria-hidden="true"></span></button></th>
                                         <th scope="col"><button type="button" class="acf-sort-table__th-btn" data-sort-key="desireddate">Data desejada <span class="acf-sort-table__sort-icon fas fa-sort" aria-hidden="true"></span></button></th>
                                         <th scope="col"><button type="button" class="acf-sort-table__th-btn" data-sort-key="description">Descrição <span class="acf-sort-table__sort-icon fas fa-sort" aria-hidden="true"></span></button></th>
@@ -432,6 +465,7 @@
                                         <td class="acf-sort-table__td">{{ goal.desired_target_date|date:"d/m/Y" }}</td>
                                         <td class="acf-sort-table__td">{{ goal.description|default:"—" }}</td>
                                         <td class="acf-sort-table__td acf-sort-table__td--actions">
+                                            {% if workspace_access.manage.financeiro %}
                                             <div class="acf-sort-table__actions">
                                                 <button
                                                     type="button"
@@ -460,6 +494,7 @@
                                                     </button>
                                                 </form>
                                             </div>
+                                            {% endif %}
                                         </td>
                                     </tr>
                                     {% endfor %}
@@ -469,6 +504,7 @@
                         <div class="acf-sort-table__pager" data-acf-sort-table-pager aria-label="Paginação de metas"></div>
                     </div>
 
+                    {% if workspace_access.manage.financeiro %}
                     <dialog
                         id="admin-config-goal-edit-dialog"
                         class="admin-tt-edit-dialog admin-config-entity-dialog--project"
@@ -503,21 +539,26 @@
                             </div>
                         </div>
                     </dialog>
+                    {% endif %}
                     {% else %}
                     <p class="config-empty-hint">Nenhuma meta financeira cadastrada ainda.</p>
                     {% endif %}
 
+                    {% if workspace_access.manage.financeiro %}
                     <div class="admin-tt-create-actions">
                         <button type="button" class="btn-primary admin-tt-create-open-btn" id="admin-config-goal-create-open" aria-haspopup="dialog" aria-controls="admin-config-goal-create-dialog">
                             Adicionar meta
                         </button>
                     </div>
+                    {% endif %}
                 </div>
             </article>
             </div>
             </div>
         </article>
+        {% endif %}
 
+        {% if workspace_access.view.cadastros %}
         <article class="admin-tt-panel" id="admin-config-ws-clientes" role="tabpanel" aria-labelledby="tab-admin-config-ws-clientes" aria-hidden="true">
             <div class="admin-tt-body">
             <div class="spaceon-grid">
@@ -562,6 +603,7 @@
                                         <td class="acf-sort-table__td">{% if c.phone %}{{ c.phone }}{% else %}—{% endif %}</td>
                                         <td class="acf-sort-table__td">{% if c.is_active %}<span class="admin-tt-pill">Ativo</span>{% else %}<span class="admin-tt-pill admin-tt-pill--muted">Inativo</span>{% endif %}</td>
                                         <td class="acf-sort-table__td acf-sort-table__td--actions">
+                                            {% if workspace_access.manage.cadastros %}
                                             <div class="acf-sort-table__actions">
                                                 <button
                                                     type="button"
@@ -588,6 +630,7 @@
                                                     </button>
                                                 </form>
                                             </div>
+                                            {% endif %}
                                         </td>
                                     </tr>
                                     {% endfor %}
@@ -600,12 +643,15 @@
                     <p class="config-empty-hint">Nenhum cliente cadastrado ainda.</p>
                     {% endif %}
 
+                    {% if workspace_access.manage.cadastros %}
                     <div class="admin-tt-create-actions">
                         <button type="button" class="btn-primary admin-tt-create-open-btn" id="admin-config-cli-create-open" aria-haspopup="dialog" aria-controls="admin-config-cli-create-dialog">
                             Criar
                         </button>
                     </div>
+                    {% endif %}
 
+                    {% if workspace_access.manage.cadastros %}
                     <dialog
                         id="admin-config-cli-create-dialog"
                         class="admin-tt-edit-dialog"
@@ -639,8 +685,10 @@
                             </div>
                         </div>
                     </dialog>
+                    {% endif %}
 
                     {% if clients %}
+                    {% if workspace_access.manage.cadastros %}
                     <dialog
                         id="admin-config-cli-edit-dialog"
                         class="admin-tt-edit-dialog"
@@ -676,12 +724,15 @@
                         </div>
                     </dialog>
                     {% endif %}
+                    {% endif %}
                 </div>
             </article>
             </div>
             </div>
         </article>
+        {% endif %}
 
+        {% if workspace_access.view.cadastros %}
         <article class="admin-tt-panel" id="admin-config-ws-projetos" role="tabpanel" aria-labelledby="tab-admin-config-ws-projetos" aria-hidden="true">
             <div class="admin-tt-body">
             <div class="spaceon-grid">
@@ -725,6 +776,7 @@
                                         <td class="acf-sort-table__td">{% if p.estimated_hours != None %}<span class="admin-tt-pill admin-tt-pill--weekday">{{ p.estimated_hours }} h</span>{% else %}—{% endif %}</td>
                                         <td class="acf-sort-table__td">{% if p.is_active %}<span class="admin-tt-pill">Ativo</span>{% else %}<span class="admin-tt-pill admin-tt-pill--muted">Inativo</span>{% endif %}</td>
                                         <td class="acf-sort-table__td acf-sort-table__td--actions">
+                                            {% if workspace_access.manage.cadastros %}
                                             <div class="acf-sort-table__actions">
                                                 <button
                                                     type="button"
@@ -752,6 +804,7 @@
                                                     </button>
                                                 </form>
                                             </div>
+                                            {% endif %}
                                         </td>
                                     </tr>
                                     {% endfor %}
@@ -764,12 +817,15 @@
                     <p class="config-empty-hint">Nenhum projeto cadastrado ainda.</p>
                     {% endif %}
 
+                    {% if workspace_access.manage.cadastros %}
                     <div class="admin-tt-create-actions">
                         <button type="button" class="btn-primary admin-tt-create-open-btn" id="admin-config-prj-create-open" aria-haspopup="dialog" aria-controls="admin-config-prj-create-dialog" {% if not active_clients %}disabled{% endif %}>
                             Criar
                         </button>
                     </div>
+                    {% endif %}
 
+                    {% if workspace_access.manage.cadastros %}
                     <dialog
                         id="admin-config-prj-create-dialog"
                         class="admin-tt-edit-dialog admin-config-entity-dialog--project"
@@ -803,8 +859,10 @@
                             </div>
                         </div>
                     </dialog>
+                    {% endif %}
 
                     {% if projects %}
+                    {% if workspace_access.manage.cadastros %}
                     <dialog
                         id="admin-config-prj-edit-dialog"
                         class="admin-tt-edit-dialog admin-config-entity-dialog--project"
@@ -840,12 +898,15 @@
                         </div>
                     </dialog>
                     {% endif %}
+                    {% endif %}
                 </div>
             </article>
             </div>
             </div>
         </article>
+        {% endif %}
 
+        {% if workspace_access.view.cadastros %}
         <article class="admin-tt-panel" id="admin-config-ws-tarefas" role="tabpanel" aria-labelledby="tab-admin-config-ws-tarefas" aria-hidden="true">
             <div class="admin-tt-body">
             <div class="spaceon-grid">
@@ -885,6 +946,7 @@
                                         <td class="acf-sort-table__td">{{ t.project.name }}</td>
                                         <td class="acf-sort-table__td">{% if t.is_active %}<span class="admin-tt-pill">Ativa</span>{% else %}<span class="admin-tt-pill admin-tt-pill--muted">Inativa</span>{% endif %}</td>
                                         <td class="acf-sort-table__td acf-sort-table__td--actions">
+                                            {% if workspace_access.manage.cadastros %}
                                             <div class="acf-sort-table__actions">
                                                 <button
                                                     type="button"
@@ -908,6 +970,7 @@
                                                     </button>
                                                 </form>
                                             </div>
+                                            {% endif %}
                                         </td>
                                     </tr>
                                     {% endfor %}
@@ -920,12 +983,15 @@
                     <p class="config-empty-hint">Nenhuma tarefa cadastrada ainda.</p>
                     {% endif %}
 
+                    {% if workspace_access.manage.cadastros %}
                     <div class="admin-tt-create-actions">
                         <button type="button" class="btn-primary admin-tt-create-open-btn" id="admin-config-tsk-create-open" aria-haspopup="dialog" aria-controls="admin-config-tsk-create-dialog" {% if not active_projects %}disabled{% endif %}>
                             Criar
                         </button>
                     </div>
+                    {% endif %}
 
+                    {% if workspace_access.manage.cadastros %}
                     <dialog
                         id="admin-config-tsk-create-dialog"
                         class="admin-tt-edit-dialog"
@@ -959,8 +1025,10 @@
                             </div>
                         </div>
                     </dialog>
+                    {% endif %}
 
                     {% if tasks %}
+                    {% if workspace_access.manage.cadastros %}
                     <dialog
                         id="admin-config-tsk-edit-dialog"
                         class="admin-tt-edit-dialog"
@@ -996,12 +1064,15 @@
                         </div>
                     </dialog>
                     {% endif %}
+                    {% endif %}
                 </div>
             </article>
             </div>
             </div>
         </article>
+        {% endif %}
 
+        {% if workspace_access.view.equipe %}
         <article class="admin-tt-panel" id="admin-config-ws-membros" role="tabpanel" aria-labelledby="tab-admin-config-ws-membros" aria-hidden="true">
             <div class="admin-tt-body">
             <div class="spaceon-grid">
@@ -1017,7 +1088,7 @@
                 </header>
 
                 <div class="config-form">
-                    <p class="config-empty-hint config-empty-hint--top">Membros do workspace, departamento e permissões de clientes e projetos nos apontamentos. Alterações são salvas automaticamente ao escolher ou remover um vínculo.</p>
+                    <p class="config-empty-hint config-empty-hint--top">Membros do workspace, departamento, nível de acesso e permissões de clientes e projetos nos apontamentos. Vínculos de cliente e projeto são salvos automaticamente ao escolher ou remover.</p>
 
                     {% if member_rows %}
                     <div
@@ -1045,6 +1116,12 @@
                                         <th scope="col" class="acf-members__th acf-members__th--dept">
                                             <button type="button" class="acf-members__th-btn" data-sort-key="department">
                                                 Departamento
+                                                <span class="acf-members__sort-icon fas fa-sort" aria-hidden="true"></span>
+                                            </button>
+                                        </th>
+                                        <th scope="col" class="acf-members__th acf-members__th--level">
+                                            <button type="button" class="acf-members__th-btn" data-sort-key="level">
+                                                Nível
                                                 <span class="acf-members__sort-icon fas fa-sort" aria-hidden="true"></span>
                                             </button>
                                         </th>
@@ -1076,6 +1153,7 @@
                                         data-original-index="{{ forloop.counter0 }}"
                                         data-sort-member="{{ row.user.get_full_name|default:row.user.email|lower }}"
                                         data-sort-department="{% if row.department %}{{ row.department.name|lower }}{% else %}zzzz{% endif %}"
+                                        data-sort-level="{% if row.access_level == 'owner' %}1{% elif row.access_level == 'moderator' %}2{% else %}3{% endif %}"
                                         data-sort-clients="{% for uc in row.client_links %}{{ uc.client.name|lower }}{% if not forloop.last %},{% endif %}{% empty %}zzzz{% endfor %}"
                                         data-sort-projects="{% for up in row.project_links %}{{ up.project.client.name|lower }} {{ up.project.name|lower }}{% if not forloop.last %},{% endif %}{% empty %}zzzz{% endfor %}"
                                         data-sort-row="{{ forloop.counter0 }}"
@@ -1096,21 +1174,52 @@
                                             <span class="acf-members__tag acf-members__tag--dept acf-members__tag--empty">—</span>
                                             {% endif %}
                                         </td>
+                                        <td class="acf-members__td acf-members__td--level">
+                                            <div class="acf-members__level">
+                                                {% if row.access_level == "owner" %}
+                                                <span class="admin-tt-pill" title="Dono do workspace: acesso total">Gestor</span>
+                                                {% elif row.access_level == "moderator" %}
+                                                <span class="admin-tt-pill acf-members__level-pill--moderator" title="Acessa os setores da gestão liberados pelo gestor">Moderador</span>
+                                                {% else %}
+                                                <span class="admin-tt-pill admin-tt-pill--muted">Membro</span>
+                                                {% endif %}
+                                                {% if workspace_access.is_owner and row.access_level != "owner" %}
+                                                <button
+                                                    type="button"
+                                                    class="admin-tt-icon-btn admin-tt-icon-btn--edit"
+                                                    title="Definir nível de acesso"
+                                                    aria-label="Definir nível de acesso de {{ row.user.get_full_name|default:row.user.email }}"
+                                                    aria-haspopup="dialog"
+                                                    aria-controls="admin-config-access-dialog"
+                                                    data-acf-access-edit
+                                                    data-user-id="{{ row.user.pk }}"
+                                                    data-user-label="{{ row.user.get_full_name|default:row.user.email }}"
+                                                    data-access-level="{{ row.access_level }}"
+                                                    data-permissions="{{ row.access_permissions|join:',' }}"
+                                                >
+                                                    <i class="fas fa-user-shield" aria-hidden="true"></i>
+                                                </button>
+                                                {% endif %}
+                                            </div>
+                                        </td>
                                         <td class="acf-members__td acf-members__td--tags" data-acf-cell-clients>
                                             <div class="acf-members__tags-wrap" data-acf-tags-clients>
                                                 {% for uc in row.client_links %}
                                                 <span class="acf-members__tag acf-members__tag--client" data-uc-id="{{ uc.pk }}" data-client-id="{{ uc.client_id }}" title="{{ uc.client.name|escape }}">
                                                     <span class="acf-members__tag-text">{{ uc.client.name }}</span>
+                                                    {% if row.manageable %}
                                                     <button type="button" class="acf-members__tag-x" aria-label="Remover cliente">
                                                         <i class="fas fa-times" aria-hidden="true"></i>
                                                     </button>
+                                                    {% endif %}
                                                 </span>
                                                 {% endfor %}
                                             </div>
                                             <button type="button" class="acf-members__tags-toggle" data-acf-tags-toggle>
                                                 Ver todos
                                             </button>
-                                            {% if active_clients %}
+                                            {% if not row.manageable %}
+                                            {% elif active_clients %}
                                             <select class="acf-members__inline-select acf-members__client-select" aria-label="Adicionar cliente" {% if not active_clients %}disabled{% endif %}>
                                                 <option value="">+ Adicionar cliente</option>
                                                 {% for c in active_clients %}
@@ -1126,16 +1235,19 @@
                                                 {% for up in row.project_links %}
                                                 <span class="acf-members__tag acf-members__tag--project" data-up-id="{{ up.pk }}" data-project-id="{{ up.project_id }}" title="{{ up.project.client.name|escape }} — {{ up.project.name|escape }}">
                                                     <span class="acf-members__tag-text">{{ up.project.client.name }} — {{ up.project.name }}</span>
+                                                    {% if row.manageable %}
                                                     <button type="button" class="acf-members__tag-x" aria-label="Remover projeto">
                                                         <i class="fas fa-times" aria-hidden="true"></i>
                                                     </button>
+                                                    {% endif %}
                                                 </span>
                                                 {% endfor %}
                                             </div>
                                             <button type="button" class="acf-members__tags-toggle" data-acf-tags-toggle>
                                                 Ver todos
                                             </button>
-                                            {% if active_projects %}
+                                            {% if not row.manageable %}
+                                            {% elif active_projects %}
                                             <select class="acf-members__inline-select acf-members__project-select" aria-label="Adicionar projeto" {% if not active_projects %}disabled{% endif %}>
                                                 <option value="">+ Adicionar projeto</option>
                                                 {% for p in active_projects %}
@@ -1147,6 +1259,7 @@
                                             {% endif %}
                                         </td>
                                         <td class="acf-members__td acf-members__td--actions">
+                                            {% if row.manageable %}
                                             <button
                                                 type="button"
                                                 class="acf-members__row-remove admin-tt-icon-btn admin-tt-icon-btn--danger"
@@ -1156,6 +1269,7 @@
                                             >
                                                 <i class="fas fa-trash-alt" aria-hidden="true"></i>
                                             </button>
+                                            {% endif %}
                                         </td>
                                     </tr>
                                     {% endfor %}
@@ -1165,17 +1279,34 @@
                         <div class="acf-members__pager" data-acf-members-pager aria-label="Paginação"></div>
                     </div>
                     {% else %}
-                    <p class="config-empty-hint">Nenhum membro neste workspace. Use <a href="{% url 'admin-members-add' %}">adicionar membros</a>.</p>
+                    <p class="config-empty-hint">Nenhum membro neste workspace.</p>
+                    {% endif %}
+
+                    {% if workspace_access.manage.equipe %}
+                    <div class="admin-tt-create-actions">
+                        <a class="btn-primary admin-tt-create-open-btn" href="{% url 'admin-members-add' %}">Adicionar membro</a>
+                    </div>
+                    {% endif %}
+
+                    {% if workspace_access.is_owner and member_rows %}
+                    {% include "xperience/partials/admin/spaceon/spaceon_config/admin_config_ws_membros_access_dialog.html" %}
                     {% endif %}
                 </div>
             </article>
             </div>
             </div>
         </article>
+        {% endif %}
 
+        {% if workspace_access.view.equipe %}
         {% include "xperience/partials/admin/spaceon/spaceon_config/admin_config_ws_vinculo.html" %}
+        {% endif %}
+        {% if workspace_access.view.equipe %}
         {% include "xperience/partials/admin/spaceon/spaceon_config/admin_config_ws_cargos.html" %}
+        {% endif %}
+        {% if workspace_access.view.remuneracao %}
         {% include "xperience/partials/admin/spaceon/spaceon_config/admin_config_ws_remuneracao.html" %}
+        {% endif %}
         </div>
     </div>
 </main>

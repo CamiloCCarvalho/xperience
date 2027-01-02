@@ -31,6 +31,7 @@
                                     {% endif %}
                                 </div>
                             </div>
+                            {% if workspace_access.manage.equipe %}
                             <div class="admin-tt-template-row__actions">
                                 <button
                                     type="button"
@@ -54,6 +55,7 @@
                                     </button>
                                 </form>
                             </div>
+                            {% endif %}
                         </li>
                         {% endfor %}
                     </ul>
@@ -61,12 +63,15 @@
                     <p class="config-empty-hint">Nenhum cargo cadastrado ainda.</p>
                     {% endif %}
 
+                    {% if workspace_access.manage.equipe %}
                     <div class="admin-tt-create-actions">
                         <button type="button" class="btn-primary admin-tt-create-open-btn" id="admin-config-jr-create-open" aria-haspopup="dialog" aria-controls="admin-config-jr-create-dialog">
                             Novo cargo da lista
                         </button>
                     </div>
+                    {% endif %}
 
+                    {% if workspace_access.manage.equipe %}
                     <dialog
                         id="admin-config-jr-create-dialog"
                         class="admin-tt-edit-dialog"
@@ -100,7 +105,9 @@
                             </div>
                         </div>
                     </dialog>
+                    {% endif %}
 
+                    {% if workspace_access.manage.equipe %}
                     <dialog
                         id="admin-config-jr-edit-dialog"
                         class="admin-tt-edit-dialog"
@@ -135,6 +142,7 @@
                             </div>
                         </div>
                     </dialog>
+                    {% endif %}
 
                     <h3 class="config-subheading">Histórico de cargos por colaborador</h3>
                     <p class="config-empty-hint config-empty-hint--top">Apenas um cargo vigente (sem data fim) por vínculo.</p>
@@ -154,6 +162,7 @@
                                     {% endif %}
                                 </div>
                             </div>
+                            {% if workspace_access.manage.equipe and jh.employee_profile.user_id not in workspace_access.protected_user_ids %}
                             <div class="admin-tt-template-row__actions">
                                 <button
                                     type="button"
@@ -178,6 +187,7 @@
                                     </button>
                                 </form>
                             </div>
+                            {% endif %}
                         </li>
                         {% endfor %}
                     </ul>
@@ -185,12 +195,15 @@
                     <p class="config-empty-hint">Nenhum registro de cargo ainda.</p>
                     {% endif %}
 
+                    {% if workspace_access.manage.equipe %}
                     <div class="admin-tt-create-actions">
                         <button type="button" class="btn-primary admin-tt-create-open-btn" id="admin-config-jh-create-open" aria-haspopup="dialog" aria-controls="admin-config-jh-create-dialog">
                             Novo cargo
                         </button>
                     </div>
+                    {% endif %}
 
+                    {% if workspace_access.manage.equipe %}
                     <dialog
                         id="admin-config-jh-create-dialog"
                         class="admin-tt-edit-dialog"
@@ -224,7 +237,9 @@
                             </div>
                         </div>
                     </dialog>
+                    {% endif %}
 
+                    {% if workspace_access.manage.equipe %}
                     <dialog
                         id="admin-config-jh-edit-dialog"
                         class="admin-tt-edit-dialog"
@@ -259,6 +274,7 @@
                             </div>
                         </div>
                     </dialog>
+                    {% endif %}
                 </div>
             </article>
         </div>

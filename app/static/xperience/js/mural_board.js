@@ -16,6 +16,9 @@
     /** @type {number | null} */
     let dragColumnId = null;
 
+    /** Ícone "+" dos botões de adicionar nas faixas verdes (classe member-mural-btn--add). */
+    const MURAL_ADD_ICON = '<i class="fas fa-plus" aria-hidden="true"></i>';
+
     function qs(id) {
         return document.getElementById(id);
     }
@@ -318,7 +321,7 @@
             "<h2>Status do mural</h2>" +
             "</div>" +
             '<div class="member-mural-board__actions">' +
-            '<button type="button" class="member-mural-btn member-mural-btn--small member-mural-btn--primary" data-action="mural-status-add">Novo status</button>' +
+            '<button type="button" class="member-mural-btn member-mural-btn--small member-mural-btn--add" data-action="mural-status-add">' + MURAL_ADD_ICON + "Novo status</button>" +
             "</div>" +
             "</header>" +
             '<div class="member-mural-board__body"><div class="member-mural-status-admin__list">' +
@@ -412,7 +415,7 @@
             "<h2>Lousa pública</h2>" +
             "</div>" +
             '<div class="member-mural-board__actions">' +
-            '<button type="button" class="member-mural-btn member-mural-btn--small member-mural-btn--primary" data-action="create-public-card">' + createPublicLabel + "</button>" +
+            '<button type="button" class="member-mural-btn member-mural-btn--small member-mural-btn--add" data-action="create-public-card">' + MURAL_ADD_ICON + createPublicLabel + "</button>" +
             "</div>" +
             "</header>" +
             '<div class="member-mural-board__body">' +
@@ -440,7 +443,7 @@
             "<h2>Lousa privada</h2>" +
             "</div>" +
             '<div class="member-mural-board__actions">' +
-            '<button type="button" class="member-mural-btn member-mural-btn--small member-mural-btn--ghost" data-action="create-column">Nova coluna</button>' +
+            '<button type="button" class="member-mural-btn member-mural-btn--small member-mural-btn--add" data-action="create-column">' + MURAL_ADD_ICON + "Nova coluna</button>" +
             "</div>" +
             "</header>" +
             '<div class="member-mural-board__body">' +

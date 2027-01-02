@@ -1,7 +1,7 @@
 import re
 import uuid
 from decimal import Decimal, InvalidOperation
-from typing import cast
+from typing import Iterable, cast
 
 from django import forms
 from django.contrib.auth.forms import PasswordResetForm, SetPasswordForm
@@ -17,8 +17,8 @@ from app.models import (
     Department,
     EmployeeProfile,
     FinancialEntry,
-    JobRole,
     JobHistory,
+    JobRole,
     Membership,
     PaymentMethod,
     Project,
@@ -33,7 +33,6 @@ from app.models import (
     Workspace,
 )
 from app.time_entry_prepared import get_member_template_flags
-
 
 _auth_input_attrs = {"class": "auth-input"}
 _auth_email_attrs = {**_auth_input_attrs, "autocomplete": "email"}
@@ -111,23 +110,33 @@ def _detect_card_brand(digits: str) -> str:
     prefix4 = int(digits[:4]) if len(digits) >= 4 else 0
     if 51 <= prefix2 <= 55 or 2221 <= prefix4 <= 2720:
         return "mastercard"
-    if digits.startswith("6011") or digits.startswith("65") or digits[:3] in {
-        "644",
-        "645",
-        "646",
-        "647",
-        "648",
-        "649",
-    }:
+    if (
+        digits.startswith("6011")
+        or digits.startswith("65")
+        or digits[:3]
+        in {
+            "644",
+            "645",
+            "646",
+            "647",
+            "648",
+            "649",
+        }
+    ):
         return "discover"
-    if digits.startswith("36") or digits.startswith("38") or digits[:3] in {
-        "300",
-        "301",
-        "302",
-        "303",
-        "304",
-        "305",
-    }:
+    if (
+        digits.startswith("36")
+        or digits.startswith("38")
+        or digits[:3]
+        in {
+            "300",
+            "301",
+            "302",
+            "303",
+            "304",
+            "305",
+        }
+    ):
         return "diners"
     return ""
 
@@ -137,7 +146,9 @@ def _cpf_ok(digits: str) -> bool:
         return False
 
     def _check_digit(base: str, factor: int) -> int:
-        total = sum(int(digit) * weight for digit, weight in zip(base, range(factor, 1, -1)))
+        total = sum(
+            int(digit) * weight for digit, weight in zip(base, range(factor, 1, -1))
+        )
         remainder = (total * 10) % 11
         return 0 if remainder == 10 else remainder
 
@@ -222,7 +233,11 @@ class AdminPlanRegisterForm(AdminRegisterForm):
 
     def clean_card_number(self):
         digits = _digits_only(self.cleaned_data.get("card_number") or "")
-        if not digits.isdigit() or not (13 <= len(digits) <= 19) or not _luhn_ok(digits):
+        if (
+            not digits.isdigit()
+            or not (13 <= len(digits) <= 19)
+            or not _luhn_ok(digits)
+        ):
             raise forms.ValidationError("Número do cartão inválido.")
         return digits
 
@@ -370,12 +385,26 @@ class MemberAddForm(forms.Form):
     first_name = forms.CharField(label="Nome", max_length=150)
     email = forms.EmailField(label="Email")
     password = forms.CharField(label="Senha inicial", widget=forms.PasswordInput)
-    password_confirm = forms.CharField(label="Confirmar senha", widget=forms.PasswordInput)
+    password_confirm = forms.CharField(
+        label="Confirmar senha", widget=forms.PasswordInput
+    )
 
-    def __init__(self, *args, owner: User | None = None, **kwargs):
+    def __init__(
+        self,
+        *args,
+        owner: User | None = None,
+        workspace: Workspace | None = None,
+        **kwargs,
+    ):
+        """``owner``: gestor escolhe entre os seus workspaces. ``workspace``: moderador, só o ativo."""
         super().__init__(*args, **kwargs)
-        if owner is not None:
-            workspace_field = cast(forms.ModelChoiceField, self.fields["workspace"])
+        self._single_workspace = workspace
+        workspace_field = cast(forms.ModelChoiceField, self.fields["workspace"])
+        if workspace is not None:
+            workspace_field.queryset = Workspace.objects.filter(pk=workspace.pk)
+            workspace_field.initial = workspace.pk
+            workspace_field.empty_label = None
+        elif owner is not None:
             workspace_field.queryset = Workspace.objects.filter(owner=owner).order_by(
                 "workspace_name"
             )
@@ -399,7 +428,9 @@ class MemberAddForm(forms.Form):
                 )
             elif (
                 existing
-                and Membership.objects.filter(user=existing, workspace=workspace).exists()
+                and Membership.objects.filter(
+                    user=existing, workspace=workspace
+                ).exists()
             ):
                 self.add_error("email", "Este usuário já está neste workspace.")
 
@@ -417,8 +448,10 @@ class MemberAddForm(forms.Form):
         workspace = self.cleaned_data["workspace"]
         existing = User.objects.filter(email__iexact=email).first()
         if existing:
-            existing.first_name = self.cleaned_data["first_name"]
-            existing.save(update_fields=["first_name"])
+            # Só o gestor renomeia uma conta já existente; o moderador apenas a vincula.
+            if self._single_workspace is None:
+                existing.first_name = self.cleaned_data["first_name"]
+                existing.save(update_fields=["first_name"])
             user = existing
         else:
             user = User.objects.create_user(
@@ -427,7 +460,9 @@ class MemberAddForm(forms.Form):
                 first_name=self.cleaned_data["first_name"],
                 platform_role=User.PlatformRole.MEMBER,
             )
-        return Membership.objects.create(user=user, workspace=workspace, role="user")
+        return Membership.objects.create(
+            user=user, workspace=workspace, role=Membership.ROLE_USER
+        )
 
 
 WORKDAY_CHOICES = [
@@ -474,11 +509,15 @@ class TimeEntryTemplateForm(forms.ModelForm):
             raise forms.ValidationError("Informe um nome.")
         if self._workspace is None:
             return name
-        qs = TimeEntryTemplate.objects.filter(workspace=self._workspace, name__iexact=name)
+        qs = TimeEntryTemplate.objects.filter(
+            workspace=self._workspace, name__iexact=name
+        )
         if self.instance.pk:
             qs = qs.exclude(pk=self.instance.pk)
         if qs.exists():
-            raise forms.ValidationError("Já existe um template com este nome neste workspace.")
+            raise forms.ValidationError(
+                "Já existe um template com este nome neste workspace."
+            )
         return name
 
     def save(self, commit=True):
@@ -589,7 +628,9 @@ class DepartmentForm(forms.ModelForm):
         if self.instance.pk:
             qs = qs.exclude(pk=self.instance.pk)
         if qs.exists():
-            raise forms.ValidationError("Já existe um departamento com este nome neste workspace.")
+            raise forms.ValidationError(
+                "Já existe um departamento com este nome neste workspace."
+            )
         return name
 
     def save(self, commit=True):
@@ -621,7 +662,9 @@ class ClientCreateForm(forms.ModelForm):
             "document": forms.TextInput(attrs=_config_field_attrs),
             "email": forms.EmailInput(attrs=_config_field_attrs),
             "phone": forms.TextInput(attrs=_config_field_attrs),
-            "budget": forms.NumberInput(attrs={**_config_field_attrs, "step": "0.01", "min": "0"}),
+            "budget": forms.NumberInput(
+                attrs={**_config_field_attrs, "step": "0.01", "min": "0"}
+            ),
         }
 
     def save(
@@ -669,7 +712,9 @@ class ProjectCreateForm(forms.ModelForm):
             "client": forms.Select(attrs=_config_field_attrs),
             "name": forms.TextInput(attrs=_config_field_attrs),
             "description": forms.Textarea(attrs={**_config_field_attrs, "rows": 2}),
-            "budget": forms.NumberInput(attrs={**_config_field_attrs, "step": "0.01", "min": "0"}),
+            "budget": forms.NumberInput(
+                attrs={**_config_field_attrs, "step": "0.01", "min": "0"}
+            ),
             "deadline": forms.DateInput(attrs={**_config_field_attrs, "type": "date"}),
             "estimated_hours": forms.NumberInput(
                 attrs={**_config_field_attrs, "step": "0.01", "min": "0"}
@@ -723,9 +768,11 @@ class TaskCreateForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         if workspace is not None:
             project_field = cast(forms.ModelChoiceField, self.fields["project"])
-            project_field.queryset = Project.objects.filter(
-                workspace=workspace, is_active=True
-            ).select_related("client").order_by("client__name", "name")
+            project_field.queryset = (
+                Project.objects.filter(workspace=workspace, is_active=True)
+                .select_related("client")
+                .order_by("client__name", "name")
+            )
 
 
 class UserDepartmentAssignForm(forms.ModelForm):
@@ -749,9 +796,9 @@ class UserDepartmentAssignForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         if workspace is not None:
             department_field = cast(forms.ModelChoiceField, self.fields["department"])
-            department_field.queryset = Department.objects.filter(workspace=workspace).order_by(
-                "name"
-            )
+            department_field.queryset = Department.objects.filter(
+                workspace=workspace
+            ).order_by("name")
 
 
 class UserBirthDateForm(forms.ModelForm):
@@ -763,8 +810,12 @@ class UserBirthDateForm(forms.ModelForm):
             "birthday_public_in_workspace": "Mostrar meu aniversário no calendário do workspace",
         }
         widgets = {
-            "birth_date": forms.DateInput(attrs={**_config_field_attrs, "type": "date"}),
-            "birthday_public_in_workspace": forms.CheckboxInput(attrs={"class": "acc-checkbox"}),
+            "birth_date": forms.DateInput(
+                attrs={**_config_field_attrs, "type": "date"}
+            ),
+            "birthday_public_in_workspace": forms.CheckboxInput(
+                attrs={"class": "acc-checkbox"}
+            ),
         }
 
 
@@ -788,9 +839,13 @@ class WorkspaceUserDatesForm(forms.Form):
         super().__init__(*args, **kwargs)
         if workspace is not None:
             user_field = cast(forms.ModelChoiceField, self.fields["user"])
-            user_field.queryset = User.objects.filter(
-                Q(memberships__workspace=workspace) | Q(pk=workspace.owner_id)
-            ).order_by("email").distinct()
+            user_field.queryset = (
+                User.objects.filter(
+                    Q(memberships__workspace=workspace) | Q(pk=workspace.owner_id)
+                )
+                .order_by("email")
+                .distinct()
+            )
 
 
 class EmployeeProfileForm(forms.ModelForm):
@@ -818,18 +873,32 @@ class EmployeeProfileForm(forms.ModelForm):
         widgets = {
             "employment_status": forms.Select(attrs=_config_field_attrs),
             "hire_date": forms.DateInput(attrs={**_config_field_attrs, "type": "date"}),
-            "termination_date": forms.DateInput(attrs={**_config_field_attrs, "type": "date"}),
+            "termination_date": forms.DateInput(
+                attrs={**_config_field_attrs, "type": "date"}
+            ),
             "current_job_role": forms.Select(attrs=_config_field_attrs),
         }
 
-    def __init__(self, *args, workspace: Workspace | None = None, **kwargs):
+    def __init__(
+        self,
+        *args,
+        workspace: Workspace | None = None,
+        exclude_user_ids: Iterable[int] = (),
+        **kwargs,
+    ):
+        """``exclude_user_ids``: pessoas que quem está operando não pode escolher (moderador)."""
         self._workspace = workspace
         super().__init__(*args, **kwargs)
         user_field = cast(forms.ModelChoiceField, self.fields["user"])
         if workspace is not None:
-            user_field.queryset = User.objects.filter(
-                Q(memberships__workspace=workspace) | Q(pk=workspace.owner_id)
-            ).order_by("email").distinct()
+            user_field.queryset = (
+                User.objects.filter(
+                    Q(memberships__workspace=workspace) | Q(pk=workspace.owner_id)
+                )
+                .exclude(pk__in=list(exclude_user_ids))
+                .order_by("email")
+                .distinct()
+            )
             role_field = cast(forms.ModelChoiceField, self.fields["current_job_role"])
             role_qs = JobRole.objects.filter(workspace=workspace, is_active=True)
             if getattr(self.instance, "current_job_role_id", None):
@@ -867,17 +936,29 @@ class JobHistoryForm(forms.ModelForm):
         }
         widgets = {
             "job_role": forms.Select(attrs=_config_field_attrs),
-            "start_date": forms.DateInput(attrs={**_config_field_attrs, "type": "date"}),
+            "start_date": forms.DateInput(
+                attrs={**_config_field_attrs, "type": "date"}
+            ),
             "end_date": forms.DateInput(attrs={**_config_field_attrs, "type": "date"}),
         }
 
-    def __init__(self, *args, workspace: Workspace | None = None, **kwargs):
+    def __init__(
+        self,
+        *args,
+        workspace: Workspace | None = None,
+        exclude_user_ids: Iterable[int] = (),
+        **kwargs,
+    ):
+        """``exclude_user_ids``: pessoas que quem está operando não pode escolher (moderador)."""
         super().__init__(*args, **kwargs)
         profile_field = cast(forms.ModelChoiceField, self.fields["employee_profile"])
         if workspace is not None:
-            profile_field.queryset = EmployeeProfile.objects.filter(
-                workspace=workspace
-            ).select_related("user").order_by("user__email")
+            profile_field.queryset = (
+                EmployeeProfile.objects.filter(workspace=workspace)
+                .exclude(user_id__in=list(exclude_user_ids))
+                .select_related("user")
+                .order_by("user__email")
+            )
             role_field = cast(forms.ModelChoiceField, self.fields["job_role"])
             role_qs = JobRole.objects.filter(workspace=workspace, is_active=True)
             if getattr(self.instance, "job_role_id", None):
@@ -929,6 +1010,12 @@ class CompensationHistoryForm(forms.ModelForm):
         queryset=EmployeeProfile.objects.none(),
         widget=forms.Select(attrs=_config_field_attrs),
     )
+    compensation_type = forms.ChoiceField(
+        label="Tipo de remuneração",
+        choices=CompensationHistory.CompensationType.choices,
+        initial=CompensationHistory.CompensationType.MONTHLY,
+        widget=forms.RadioSelect(attrs={"data-ch-type-input": ""}),
+    )
 
     class Meta:
         model = CompensationHistory
@@ -936,44 +1023,87 @@ class CompensationHistoryForm(forms.ModelForm):
             "employee_profile",
             "compensation_type",
             "monthly_salary",
-            "monthly_salary_is_fixed",
-            "monthly_reference_hours",
             "hourly_rate",
+            "estimated_monthly_hours",
             "start_date",
             "end_date",
         )
         labels = {
-            "compensation_type": "Tipo de remuneração",
-            "monthly_salary": "Salário mensal",
-            "monthly_salary_is_fixed": "Salário mensal fixo (usa expediente do mês)",
-            "monthly_reference_hours": "Horas base mensais (não fixo)",
+            "monthly_salary": "Salário base (mensal)",
             "hourly_rate": "Valor por hora",
+            "estimated_monthly_hours": "Horas estimadas por mês",
             "start_date": "Início",
             "end_date": "Fim",
         }
+        help_texts = {
+            "estimated_monthly_hours": (
+                "É uma estimativa: o total real varia com feriados, escalas e cargo."
+            ),
+        }
         widgets = {
-            "compensation_type": forms.Select(attrs=_config_field_attrs),
-            "monthly_salary": forms.NumberInput(attrs={**_config_field_attrs, "step": "0.01", "min": "0"}),
-            "monthly_salary_is_fixed": forms.NullBooleanSelect(attrs=_config_field_attrs),
-            "monthly_reference_hours": forms.NumberInput(attrs={**_config_field_attrs, "step": "0.01", "min": "0"}),
-            "hourly_rate": forms.NumberInput(attrs={**_config_field_attrs, "step": "0.01", "min": "0"}),
-            "start_date": forms.DateInput(attrs={**_config_field_attrs, "type": "date"}),
+            "monthly_salary": forms.NumberInput(
+                attrs={**_config_field_attrs, "step": "0.01", "min": "0"}
+            ),
+            "hourly_rate": forms.NumberInput(
+                attrs={**_config_field_attrs, "step": "0.01", "min": "0"}
+            ),
+            "estimated_monthly_hours": forms.NumberInput(
+                attrs={
+                    **_config_field_attrs,
+                    "step": "0.01",
+                    "min": "0",
+                    "placeholder": "Ex.: 160",
+                }
+            ),
+            "start_date": forms.DateInput(
+                attrs={**_config_field_attrs, "type": "date"}
+            ),
             "end_date": forms.DateInput(attrs={**_config_field_attrs, "type": "date"}),
         }
 
-    def __init__(self, *args, workspace: Workspace | None = None, **kwargs):
+    def __init__(
+        self,
+        *args,
+        workspace: Workspace | None = None,
+        exclude_user_ids: Iterable[int] = (),
+        **kwargs,
+    ):
+        """``exclude_user_ids``: pessoas que quem está operando não pode escolher (moderador)."""
         super().__init__(*args, **kwargs)
         profile_field = cast(forms.ModelChoiceField, self.fields["employee_profile"])
         if workspace is not None:
-            profile_field.queryset = EmployeeProfile.objects.filter(
-                workspace=workspace
-            ).select_related("user").order_by("user__email")
+            profile_field.queryset = (
+                EmployeeProfile.objects.filter(workspace=workspace)
+                .exclude(user_id__in=list(exclude_user_ids))
+                .select_related("user")
+                .order_by("user__email")
+            )
+
+    def clean(self):
+        data = super().clean()
+        if not data:
+            return data
+        # O campo do outro tipo fica oculto na tela; um valor esquecido nele não deve barrar o envio.
+        compensation_type = data.get("compensation_type")
+        if compensation_type == CompensationHistory.CompensationType.MONTHLY:
+            data["hourly_rate"] = None
+        elif compensation_type == CompensationHistory.CompensationType.HOURLY:
+            data["monthly_salary"] = None
+        return data
 
 
 class FinancialEntryManualForm(forms.ModelForm):
     class Meta:
         model = FinancialEntry
-        fields = ("flow_type", "occurred_on", "amount", "description", "client", "project", "user")
+        fields = (
+            "flow_type",
+            "occurred_on",
+            "amount",
+            "description",
+            "client",
+            "project",
+            "user",
+        )
         labels = {
             "flow_type": "Fluxo",
             "occurred_on": "Data",
@@ -985,8 +1115,12 @@ class FinancialEntryManualForm(forms.ModelForm):
         }
         widgets = {
             "flow_type": forms.Select(attrs=_config_field_attrs),
-            "occurred_on": forms.DateInput(attrs={**_config_field_attrs, "type": "date"}),
-            "amount": forms.NumberInput(attrs={**_config_field_attrs, "step": "0.01", "min": "0.01"}),
+            "occurred_on": forms.DateInput(
+                attrs={**_config_field_attrs, "type": "date"}
+            ),
+            "amount": forms.NumberInput(
+                attrs={**_config_field_attrs, "step": "0.01", "min": "0.01"}
+            ),
             "description": forms.Textarea(attrs={**_config_field_attrs, "rows": 2}),
             "client": forms.Select(attrs=_config_field_attrs),
             "project": forms.Select(attrs=_config_field_attrs),
@@ -1000,15 +1134,23 @@ class FinancialEntryManualForm(forms.ModelForm):
             self.initial.setdefault("occurred_on", timezone.localdate())
         if workspace is not None:
             client_field = cast(forms.ModelChoiceField, self.fields["client"])
-            client_field.queryset = Client.objects.filter(workspace=workspace).order_by("name")
+            client_field.queryset = Client.objects.filter(workspace=workspace).order_by(
+                "name"
+            )
             project_field = cast(forms.ModelChoiceField, self.fields["project"])
-            project_field.queryset = Project.objects.filter(workspace=workspace).select_related(
-                "client"
-            ).order_by("client__name", "name")
+            project_field.queryset = (
+                Project.objects.filter(workspace=workspace)
+                .select_related("client")
+                .order_by("client__name", "name")
+            )
             user_field = cast(forms.ModelChoiceField, self.fields["user"])
-            user_field.queryset = User.objects.filter(
-                Q(memberships__workspace=workspace) | Q(pk=workspace.owner_id)
-            ).order_by("email").distinct()
+            user_field.queryset = (
+                User.objects.filter(
+                    Q(memberships__workspace=workspace) | Q(pk=workspace.owner_id)
+                )
+                .order_by("email")
+                .distinct()
+            )
 
     def _post_clean(self):
         # approval_status não entra no formulário; o ModelForm valida o modelo
@@ -1071,7 +1213,7 @@ class BudgetGoalForm(forms.ModelForm):
             "client": "Cliente",
             "project": "Projeto",
             "minimum_target_amount": "Meta mínima",
-            "minimum_target_date": "Data da meta mínima",
+            "minimum_target_date": "Data limite",
             "desired_target_amount": "Meta desejada",
             "visibility": "Visibilidade",
             "desired_target_date": "Data da meta desejada",
@@ -1083,12 +1225,16 @@ class BudgetGoalForm(forms.ModelForm):
             "minimum_target_amount": forms.NumberInput(
                 attrs={**_config_field_attrs, "step": "0.01", "min": "0.01"}
             ),
-            "minimum_target_date": forms.DateInput(attrs={**_config_field_attrs, "type": "date"}),
+            "minimum_target_date": forms.DateInput(
+                attrs={**_config_field_attrs, "type": "date"}
+            ),
             "desired_target_amount": forms.NumberInput(
                 attrs={**_config_field_attrs, "step": "0.01", "min": "0.01"}
             ),
             "visibility": forms.Select(attrs=_config_field_attrs),
-            "desired_target_date": forms.DateInput(attrs={**_config_field_attrs, "type": "date"}),
+            "desired_target_date": forms.DateInput(
+                attrs={**_config_field_attrs, "type": "date"}
+            ),
             "description": forms.Textarea(attrs={**_config_field_attrs, "rows": 2}),
         }
 
@@ -1097,11 +1243,15 @@ class BudgetGoalForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         if workspace is not None:
             client_field = cast(forms.ModelChoiceField, self.fields["client"])
-            client_field.queryset = Client.objects.filter(workspace=workspace).order_by("name")
+            client_field.queryset = Client.objects.filter(workspace=workspace).order_by(
+                "name"
+            )
             project_field = cast(forms.ModelChoiceField, self.fields["project"])
-            project_field.queryset = Project.objects.filter(workspace=workspace).select_related(
-                "client"
-            ).order_by("client__name", "name")
+            project_field.queryset = (
+                Project.objects.filter(workspace=workspace)
+                .select_related("client")
+                .order_by("client__name", "name")
+            )
 
     def save(
         self,
@@ -1174,21 +1324,29 @@ class ManualTimeEntryForm(forms.ModelForm):
             (TimeEntry.EntryMode.TIME_RANGE, "Intervalo"),
         ]
 
-        client_ids = UserClient.objects.filter(user=user, workspace=workspace).values_list(
-            "client_id", flat=True
+        client_ids = UserClient.objects.filter(
+            user=user, workspace=workspace
+        ).values_list("client_id", flat=True)
+        project_ids = UserProject.objects.filter(
+            user=user, workspace=workspace
+        ).values_list("project_id", flat=True)
+        cast(forms.ModelChoiceField, self.fields["client"]).queryset = (
+            Client.objects.filter(
+                pk__in=client_ids, workspace=workspace, is_active=True
+            ).order_by("name")
         )
-        project_ids = UserProject.objects.filter(user=user, workspace=workspace).values_list(
-            "project_id", flat=True
+        cast(forms.ModelChoiceField, self.fields["project"]).queryset = (
+            Project.objects.filter(
+                pk__in=project_ids, workspace=workspace, is_active=True
+            )
+            .select_related("client")
+            .order_by("client__name", "name")
         )
-        cast(forms.ModelChoiceField, self.fields["client"]).queryset = Client.objects.filter(
-            pk__in=client_ids, workspace=workspace, is_active=True
-        ).order_by("name")
-        cast(forms.ModelChoiceField, self.fields["project"]).queryset = Project.objects.filter(
-            pk__in=project_ids, workspace=workspace, is_active=True
-        ).select_related("client").order_by("client__name", "name")
-        cast(forms.ModelChoiceField, self.fields["task"]).queryset = Task.objects.filter(
-            project_id__in=project_ids, is_active=True
-        ).select_related("project").order_by("project__name", "name")
+        cast(forms.ModelChoiceField, self.fields["task"]).queryset = (
+            Task.objects.filter(project_id__in=project_ids, is_active=True)
+            .select_related("project")
+            .order_by("project__name", "name")
+        )
 
         self.fields["hours"].required = False
         self.fields["start_time"].required = False
@@ -1214,7 +1372,9 @@ class ManualTimeEntryForm(forms.ModelForm):
             return cleaned
 
         if not self._flags.get("configured"):
-            raise forms.ValidationError("Template de apontamento não configurado para o seu departamento.")
+            raise forms.ValidationError(
+                "Template de apontamento não configurado para o seu departamento."
+            )
 
         mode = cleaned.get("entry_mode")
         if mode == TimeEntry.EntryMode.TIMER:

@@ -8,6 +8,8 @@
         overlays.forEach((overlay) => {
             overlay.classList.remove("is-open");
             overlay.setAttribute("aria-hidden", "true");
+            overlay.hidden = true;
+            overlay.style.display = "none";
         });
         body.classList.remove("auth-modal-open");
     };
@@ -19,8 +21,10 @@
         }
 
         closeAll();
+        modal.hidden = false;
         modal.classList.add("is-open");
         modal.setAttribute("aria-hidden", "false");
+        modal.style.display = "flex";
         body.classList.add("auth-modal-open");
     };
 
@@ -31,9 +35,7 @@
     });
 
     closeButtons.forEach((button) => {
-        button.addEventListener("click", () => {
-            closeAll();
-        });
+        button.addEventListener("click", closeAll);
     });
 
     overlays.forEach((overlay) => {

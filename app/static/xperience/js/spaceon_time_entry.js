@@ -22,6 +22,7 @@
     var btnNext = document.getElementById("q3-cal-next");
     var btnToday = document.getElementById("q3-cal-today");
     var btnPrepare = document.getElementById("q1-btn-prepare");
+    var btnMemorize = document.getElementById("q1-btn-memorize");
     var statusEl = document.getElementById("q3-calendar-status");
     var hoursInput = document.getElementById("horas-gastas");
 
@@ -39,7 +40,10 @@
     var dayDetailUrl = apiEl.getAttribute("data-day-detail-url") || "";
     var manualUpdateTemplate = apiEl.getAttribute("data-manual-update-url-template") || "";
     var manualDeleteTemplate = apiEl.getAttribute("data-manual-delete-url-template") || "";
+    var memorizedCreateUrl = apiEl.getAttribute("data-memorized-create-url") || "";
+    var memorizedDeleteTemplate = apiEl.getAttribute("data-memorized-delete-url-template") || "";
     var URL_PK_TOKEN = "888001888";
+    var HISTORY_COLLAPSED_KEY = "xperience_history_collapsed";
     var workspaceId = apiEl.getAttribute("data-workspace-id") || "";
     var configured = form.getAttribute("data-configured") === "true";
 
@@ -101,6 +105,10 @@
 
     function manualDeleteUrl(pk) {
         return (manualDeleteTemplate || "").split(URL_PK_TOKEN).join(String(pk));
+    }
+
+    function memorizedDeleteUrl(pk) {
+        return (memorizedDeleteTemplate || "").split(URL_PK_TOKEN).join(String(pk));
     }
 
     function timeToInput(val) {
@@ -785,6 +793,294 @@
         return o;
     }
 
+    function showToast(kind, text) {
+        if (typeof window.xperienceShowToast === "function") {
+            window.xperienceShowToast(kind, text);
+        }
+    }
+
+    function readMemorizedEntries() {
+        var dataEl = document.getElementById("q1-memorized-entries-data");
+        if (!dataEl) {
+            return [];
+        }
+        try {
+            var parsed = JSON.parse(dataEl.textContent || "[]");
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function memorizedDurationLabel(item) {
+        if (item.entry_mode === "time_range") {
+            var start = item.start_time ? String(item.start_time).slice(0, 5) : "";
+            var end = item.end_time ? String(item.end_time).slice(0, 5) : "";
+            return start && end ? start + " – " + end : "Intervalo";
+        }
+        return item.hours ? String(item.hours) + " h" : "Horas";
+    }
+
+    function appendPill(container, text, muted) {
+        if (!text) {
+            return;
+        }
+        var pill = document.createElement("span");
+        pill.className = muted ? "q1-memorized-pill q1-memorized-pill--muted" : "q1-memorized-pill";
+        pill.textContent = text;
+        container.appendChild(pill);
+    }
+
+    function renderMemorizedEntries(entries) {
+        var list = document.getElementById("q1-memorized-list");
+        var empty = document.getElementById("q1-memorized-empty");
+        if (!list) {
+            return;
+        }
+        list.innerHTML = "";
+        var items = Array.isArray(entries) ? entries : [];
+        if (empty) {
+            empty.hidden = items.length > 0;
+        }
+        items.forEach(function (item) {
+            var li = document.createElement("li");
+            var card = document.createElement("button");
+            card.type = "button";
+            card.className = "q1-memorized-item";
+            card.setAttribute("data-memorized-id", String(item.id));
+            card.setAttribute(
+                "aria-label",
+                "Usar apontamento memorizado: " + memorizedDurationLabel(item)
+            );
+
+            var main = document.createElement("div");
+            main.className = "q1-memorized-item__main";
+            var pills = document.createElement("div");
+            pills.className = "q1-memorized-item__pills";
+            appendPill(pills, memorizedDurationLabel(item), false);
+            appendPill(pills, item.client_name, true);
+            appendPill(pills, item.project_name, true);
+            appendPill(pills, item.task_name, true);
+            appendPill(pills, item.entry_type_label, true);
+            if (item.is_overtime) {
+                appendPill(pills, "Hora extra", false);
+            }
+            main.appendChild(pills);
+            if (item.description) {
+                var desc = document.createElement("p");
+                desc.className = "q1-memorized-item__desc";
+                desc.textContent = item.description;
+                main.appendChild(desc);
+            }
+            card.appendChild(main);
+
+            var removeBtn = document.createElement("button");
+            removeBtn.type = "button";
+            removeBtn.className = "q1-memorized-item__remove";
+            removeBtn.setAttribute("aria-label", "Remover apontamento memorizado");
+            removeBtn.innerHTML = '<i class="fas fa-times" aria-hidden="true"></i>';
+            removeBtn.addEventListener("click", function (ev) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                deleteMemorizedEntry(item.id);
+            });
+
+            card.addEventListener("click", function () {
+                applyMemorizedEntry(item);
+            });
+
+            li.appendChild(card);
+            li.appendChild(removeBtn);
+            list.appendChild(li);
+        });
+    }
+
+    function selectHasValue(select, value) {
+        if (!value) {
+            return true;
+        }
+        if (!select) {
+            return false;
+        }
+        return Array.prototype.some.call(select.options, function (opt) {
+            return opt.value === String(value);
+        });
+    }
+
+    function setSelectAndNotify(select, value) {
+        if (!select) {
+            return;
+        }
+        select.value = value ? String(value) : "";
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    function applyMemorizedEntry(item) {
+        var clientEl = document.getElementById("entry-client");
+        var projectEl = document.getElementById("entry-project");
+        var taskEl = document.getElementById("entry-task");
+        var typeEl = document.getElementById("entry-type");
+        var descEl = document.getElementById("entry-description");
+        var startEl = document.getElementById("entry-start-time");
+        var endEl = document.getElementById("entry-end-time");
+        var overtimeEl = document.getElementById("q1-is-overtime");
+
+        if (
+            !selectHasValue(clientEl, item.client_id) ||
+            !selectHasValue(projectEl, item.project_id) ||
+            !selectHasValue(taskEl, item.task_id) ||
+            (item.entry_type && !selectHasValue(typeEl, item.entry_type))
+        ) {
+            showToast(
+                "error",
+                "Este apontamento memorizado usa um cliente, projeto ou tarefa que não está mais disponível."
+            );
+            return;
+        }
+
+        var mode = item.entry_mode === "time_range" ? "time_range" : "duration";
+        var radio = form.querySelector('input[name="launch_mode"][value="' + mode + '"]');
+        if (radio) {
+            radio.checked = true;
+        }
+        syncModeBlocks();
+
+        if (mode === "duration" && hoursInput) {
+            hoursInput.value = item.hours != null ? String(item.hours) : "";
+        }
+        if (mode === "time_range") {
+            if (startEl) {
+                startEl.value = item.start_time ? String(item.start_time).slice(0, 5) : "";
+            }
+            if (endEl) {
+                endEl.value = item.end_time ? String(item.end_time).slice(0, 5) : "";
+            }
+        }
+
+        setSelectAndNotify(clientEl, item.client_id);
+        setSelectAndNotify(projectEl, item.project_id);
+        setSelectAndNotify(taskEl, item.task_id);
+        if (typeEl) {
+            typeEl.value = item.entry_type ? String(item.entry_type) : "";
+        }
+        if (descEl) {
+            descEl.value = item.description || "";
+        }
+        if (overtimeEl) {
+            overtimeEl.checked = !!item.is_overtime;
+        }
+
+        onPrepareClick({
+            scrollTarget: calendarCard,
+            scrollBlock: "center",
+        });
+    }
+
+    function validatePreEntryPayload(payload) {
+        if (!configured) {
+            setCalendarStatus(
+                "Configure departamento e template com o gestor antes de preparar.",
+                "warn"
+            );
+            return false;
+        }
+        if (payload.entry_mode === "timer") {
+            return false;
+        }
+        if (payload.entry_mode === "duration") {
+            var h = parseFloat(payload.hours);
+            if (!payload.hours || isNaN(h) || h <= 0) {
+                setCalendarStatus("Informe horas maiores que zero.", "warn");
+                if (hoursInput) {
+                    hoursInput.focus();
+                }
+                return false;
+            }
+        } else if (payload.entry_mode === "time_range") {
+            if (!payload.start_time || !payload.end_time) {
+                setCalendarStatus("Informe horário de início e de fim.", "warn");
+                return false;
+            }
+        }
+        return true;
+    }
+
+    function onMemorizeClick() {
+        var payload = collectFormPayload();
+        if (!validatePreEntryPayload(payload)) {
+            return;
+        }
+        if (!memorizedCreateUrl) {
+            showToast("error", "Não foi possível memorizar o apontamento.");
+            return;
+        }
+        jsonFetch(memorizedCreateUrl, {
+            method: "POST",
+            body: JSON.stringify(payload),
+        }).then(function (result) {
+            if (!result.res.ok) {
+                showToast("error", result.body.error || "Não foi possível memorizar o apontamento.");
+                return;
+            }
+            renderMemorizedEntries(result.body.entries || []);
+            showToast(
+                "success",
+                result.body.created === false
+                    ? "Este apontamento já estava memorizado."
+                    : "Apontamento memorizado."
+            );
+        }).catch(function () {
+            showToast("error", "Não foi possível memorizar o apontamento.");
+        });
+    }
+
+    function deleteMemorizedEntry(pk) {
+        jsonFetch(memorizedDeleteUrl(pk), { method: "POST", body: "{}" }).then(function (result) {
+            if (!result.res.ok) {
+                showToast("error", result.body.error || "Não foi possível remover o apontamento memorizado.");
+                return;
+            }
+            renderMemorizedEntries(result.body.entries || []);
+            showToast("success", "Apontamento memorizado removido.");
+        }).catch(function () {
+            showToast("error", "Não foi possível remover o apontamento memorizado.");
+        });
+    }
+
+    function setHistoryCollapsed(collapsed) {
+        var card = document.querySelector(".q4-history-card");
+        var toggle = document.querySelector(".q4-history-header__toggle");
+        if (!card || !toggle) {
+            return;
+        }
+        card.classList.toggle("q4-history-card--collapsed", collapsed);
+        toggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+        try {
+            localStorage.setItem(HISTORY_COLLAPSED_KEY, collapsed ? "1" : "0");
+        } catch (e) {
+            /* ignore quota / private mode */
+        }
+    }
+
+    function wireHistoryToggle() {
+        var toggle = document.querySelector(".q4-history-header__toggle");
+        if (!toggle) {
+            return;
+        }
+        var collapsed = false;
+        try {
+            collapsed = localStorage.getItem(HISTORY_COLLAPSED_KEY) === "1";
+        } catch (e) {
+            collapsed = false;
+        }
+        setHistoryCollapsed(collapsed);
+        toggle.addEventListener("click", function () {
+            var card = document.querySelector(".q4-history-card");
+            var next = !(card && card.classList.contains("q4-history-card--collapsed"));
+            setHistoryCollapsed(next);
+        });
+    }
+
     function monthWeeks(year, month) {
         var dim = new Date(year, month, 0).getDate();
         var firstDow = new Date(year, month - 1, 1).getDay();
@@ -1208,33 +1504,11 @@
         });
     }
 
-    function onPrepareClick() {
-        if (!configured) {
-            setCalendarStatus(
-                "Configure departamento e template com o gestor antes de preparar.",
-                "warn"
-            );
-            return;
-        }
-        if (getSelectedMode() === "timer") {
-            return;
-        }
+    function onPrepareClick(evOrOptions) {
+        var options = evOrOptions && evOrOptions.scrollBlock ? evOrOptions : null;
         var payload = collectFormPayload();
-        var mode = payload.entry_mode;
-        if (mode === "duration") {
-            var h = parseFloat(payload.hours);
-            if (!payload.hours || isNaN(h) || h <= 0) {
-                setCalendarStatus("Informe horas maiores que zero.", "warn");
-                if (hoursInput) {
-                    hoursInput.focus();
-                }
-                return;
-            }
-        } else if (mode === "time_range") {
-            if (!payload.start_time || !payload.end_time) {
-                setCalendarStatus("Informe horário de início e de fim.", "warn");
-                return;
-            }
+        if (!validatePreEntryPayload(payload)) {
+            return;
         }
         try {
             sessionStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
@@ -1245,15 +1519,16 @@
         }
         setCalendarStatus("Pronto. Clique no dia no calendário para salvar.", "ok");
         fullCalendarRender();
-        if (typeof window.xperienceShowToast === "function") {
-            window.xperienceShowToast(
-                "success",
-                "Pré-apontamento pronto. Clique em um dia no calendário para salvar o apontamento."
-            );
-        }
-        var calWrap = document.getElementById("q3-calendar-section-wrap");
-        if (calWrap && typeof calWrap.scrollIntoView === "function") {
-            calWrap.scrollIntoView({ behavior: "smooth", block: "start" });
+        showToast(
+            "success",
+            "Pré-apontamento pronto. Clique em um dia no calendário para salvar o apontamento."
+        );
+        var scrollTarget =
+            (options && options.scrollTarget) ||
+            document.getElementById("q3-calendar-section-wrap");
+        var scrollBlock = (options && options.scrollBlock) || "start";
+        if (scrollTarget && typeof scrollTarget.scrollIntoView === "function") {
+            scrollTarget.scrollIntoView({ behavior: "smooth", block: scrollBlock });
         }
     }
 
@@ -1469,6 +1744,11 @@
         if (btnPrepare) {
             btnPrepare.addEventListener("click", onPrepareClick);
         }
+        if (btnMemorize) {
+            btnMemorize.addEventListener("click", onMemorizeClick);
+        }
+        renderMemorizedEntries(readMemorizedEntries());
+        wireHistoryToggle();
 
         function isHotkeyTypingTarget(el) {
             if (!el || !el.tagName) {
@@ -1587,6 +1867,25 @@
             infoDialog.addEventListener("click", function (ev) {
                 if (ev.target === infoDialog) {
                     infoDialog.close();
+                }
+            });
+        }
+
+        var calendarInfoDialog = document.getElementById("q3-calendar-info-dialog");
+        var calendarInfoOpen = document.getElementById("q3-calendar-info-open");
+        var calendarInfoClose = document.getElementById("q3-calendar-info-close");
+        if (calendarInfoDialog && calendarInfoOpen && typeof calendarInfoDialog.showModal === "function") {
+            calendarInfoOpen.addEventListener("click", function () {
+                calendarInfoDialog.showModal();
+            });
+            if (calendarInfoClose) {
+                calendarInfoClose.addEventListener("click", function () {
+                    calendarInfoDialog.close();
+                });
+            }
+            calendarInfoDialog.addEventListener("click", function (ev) {
+                if (ev.target === calendarInfoDialog) {
+                    calendarInfoDialog.close();
                 }
             });
         }

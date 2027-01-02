@@ -1,5 +1,6 @@
 /**
- * Membros e acessos: tabela, ordenação, vínculos cliente/projeto via fetch (sem reload).
+ * Membros e acessos: tabela, ordenação, vínculos cliente/projeto via fetch (sem reload)
+ * e diálogo de nível de acesso (Membro / Moderador com setores).
  */
 (function () {
     function getCookie(name) {
@@ -501,8 +502,102 @@
         goToPage(1);
     }
 
+    /**
+     * Diálogo do dono para definir o nível do membro (Membro / Moderador) e os setores.
+     * Marcar Gerenciar marca Ver; desmarcar Ver desmarca Gerenciar.
+     */
+    function wireAccessDialog() {
+        var dialog = document.querySelector("[data-acf-access-dialog]");
+        if (!dialog || typeof dialog.showModal !== "function") {
+            return;
+        }
+        var userIdInput = dialog.querySelector("[data-acf-access-user-id]");
+        var memberLabel = dialog.querySelector("[data-acf-access-member]");
+        var matrix = dialog.querySelector("[data-acf-access-matrix]");
+        var roleInputs = dialog.querySelectorAll("[data-acf-access-role]");
+        var permInputs = dialog.querySelectorAll("[data-acf-access-perm]");
+
+        function selectedRole() {
+            var role = "user";
+            roleInputs.forEach(function (input) {
+                if (input.checked) {
+                    role = input.value;
+                }
+            });
+            return role;
+        }
+
+        function syncMatrix() {
+            if (matrix) {
+                matrix.disabled = selectedRole() !== "moderator";
+            }
+        }
+
+        function permInput(sector, level) {
+            return dialog.querySelector(
+                '[data-acf-access-perm][data-sector="' + sector + '"][data-level="' + level + '"]'
+            );
+        }
+
+        roleInputs.forEach(function (input) {
+            input.addEventListener("change", syncMatrix);
+        });
+
+        permInputs.forEach(function (input) {
+            input.addEventListener("change", function () {
+                var sector = input.getAttribute("data-sector");
+                var level = input.getAttribute("data-level");
+                if (level === "manage" && input.checked) {
+                    var view = permInput(sector, "view");
+                    if (view) {
+                        view.checked = true;
+                    }
+                } else if (level === "view" && !input.checked) {
+                    var manage = permInput(sector, "manage");
+                    if (manage) {
+                        manage.checked = false;
+                    }
+                }
+            });
+        });
+
+        document.querySelectorAll("[data-acf-access-edit]").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                var level = btn.getAttribute("data-access-level") === "moderator" ? "moderator" : "user";
+                var granted = (btn.getAttribute("data-permissions") || "").split(",").filter(Boolean);
+                if (userIdInput) {
+                    userIdInput.value = btn.getAttribute("data-user-id") || "";
+                }
+                if (memberLabel) {
+                    memberLabel.textContent = btn.getAttribute("data-user-label") || "";
+                }
+                roleInputs.forEach(function (input) {
+                    input.checked = input.value === level;
+                });
+                permInputs.forEach(function (input) {
+                    input.checked = granted.indexOf(input.value) >= 0;
+                });
+                syncMatrix();
+                dialog.showModal();
+            });
+        });
+
+        var closeBtn = dialog.querySelector("[data-acf-access-close]");
+        if (closeBtn) {
+            closeBtn.addEventListener("click", function () {
+                dialog.close();
+            });
+        }
+        dialog.addEventListener("click", function (ev) {
+            if (ev.target === dialog) {
+                dialog.close();
+            }
+        });
+    }
+
     function init() {
         document.querySelectorAll("[data-acf-members-access]").forEach(wireMembersAccess);
+        wireAccessDialog();
     }
 
     if (document.readyState === "loading") {

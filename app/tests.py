@@ -7,17 +7,18 @@ from io import BytesIO
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from app.admin_dashboard_data import build_admin_dashboard
 from app.financial import calculate_workspace_balance
+from app.forms import CompensationHistoryForm
+from app.models import BoardCard, BudgetGoal
+from app.models import Client as AppClient
 from app.models import (
-    BoardCard,
-    Client as AppClient,
-    BudgetGoal,
     CompensationHistory,
     Department,
     EmployeeProfile,
@@ -37,7 +38,6 @@ from app.models import (
     WorkSchedule,
     Workspace,
 )
-from app.admin_dashboard_data import build_admin_dashboard
 from app.time_entry_timer import (
     assert_user_may_delete_time_entry,
     assert_user_may_edit_time_entry,
@@ -45,7 +45,10 @@ from app.time_entry_timer import (
     start_timer,
     stop_timer,
 )
-from app.workspace_session import SESSION_ADMIN_WORKSPACE_KEY, SESSION_MEMBER_WORKSPACE_KEY
+from app.workspace_session import (
+    SESSION_ADMIN_WORKSPACE_KEY,
+    SESSION_MEMBER_WORKSPACE_KEY,
+)
 
 User = get_user_model()
 
@@ -162,7 +165,9 @@ class TimerDomainTests(TestCase):
 
         self.dept.can_edit_time_entries = True
         self.dept.can_delete_time_entries = False
-        self.dept.save(update_fields=["can_edit_time_entries", "can_delete_time_entries"])
+        self.dept.save(
+            update_fields=["can_edit_time_entries", "can_delete_time_entries"]
+        )
         assert_user_may_edit_time_entry(self.member, entry)
         with self.assertRaises(PermissionDenied):
             assert_user_may_delete_time_entry(self.member, entry)
@@ -487,7 +492,9 @@ class ManualTimeEntryApiTests(TestCase):
         eid = r.json()["entry"]["id"]
         self.dept.can_delete_time_entries = False
         self.dept.save(update_fields=["can_delete_time_entries"])
-        r2 = self.client.post(reverse("user-time-entry-manual-delete", kwargs={"pk": eid}))
+        r2 = self.client.post(
+            reverse("user-time-entry-manual-delete", kwargs={"pk": eid})
+        )
         self.assertEqual(r2.status_code, 403)
 
     def test_manual_update_rejects_timer_saved(self):
@@ -511,7 +518,9 @@ class ManualTimeEntryApiTests(TestCase):
         self.assertEqual(r.status_code, 400)
 
     def test_day_detail_requires_valid_date(self):
-        r = self.client.get(reverse("user-time-entry-day-detail"), {"date": "not-a-date"})
+        r = self.client.get(
+            reverse("user-time-entry-day-detail"), {"date": "not-a-date"}
+        )
         self.assertEqual(r.status_code, 400)
 
     def test_day_detail_lists_entries_with_edit_payload_when_allowed(self):
@@ -524,7 +533,9 @@ class ManualTimeEntryApiTests(TestCase):
             },
         )
         self.assertEqual(r.status_code, 201, r.content)
-        r2 = self.client.get(reverse("user-time-entry-day-detail"), {"date": "2026-06-20"})
+        r2 = self.client.get(
+            reverse("user-time-entry-day-detail"), {"date": "2026-06-20"}
+        )
         self.assertEqual(r2.status_code, 200)
         data = r2.json()
         self.assertEqual(data["date"], "2026-06-20")
@@ -547,8 +558,12 @@ class ManualTimeEntryApiTests(TestCase):
         self.assertEqual(r.status_code, 201, r.content)
         self.dept.can_edit_time_entries = False
         self.dept.can_delete_time_entries = False
-        self.dept.save(update_fields=["can_edit_time_entries", "can_delete_time_entries"])
-        r2 = self.client.get(reverse("user-time-entry-day-detail"), {"date": "2026-06-21"})
+        self.dept.save(
+            update_fields=["can_edit_time_entries", "can_delete_time_entries"]
+        )
+        r2 = self.client.get(
+            reverse("user-time-entry-day-detail"), {"date": "2026-06-21"}
+        )
         self.assertEqual(r2.status_code, 200)
         e0 = r2.json()["entries"][0]
         self.assertFalse(e0["can_edit"])
@@ -558,7 +573,9 @@ class ManualTimeEntryApiTests(TestCase):
     def test_day_detail_includes_birthday_event(self):
         self.member.birth_date = date(1991, 8, 22)
         self.member.save(update_fields=["birth_date"])
-        r = self.client.get(reverse("user-time-entry-day-detail"), {"date": "2026-08-22"})
+        r = self.client.get(
+            reverse("user-time-entry-day-detail"), {"date": "2026-08-22"}
+        )
         self.assertEqual(r.status_code, 200)
         events = r.json()["events"]
         self.assertTrue(any(e.get("type") == "birthday" for e in events))
@@ -823,7 +840,9 @@ class TimeEntryMonthCountsHttpTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertIsNone(r.json().get("schedule_weekday_visual"))
 
-    def test_month_counts_schedule_weekday_defaults_weekdays_when_working_days_empty(self):
+    def test_month_counts_schedule_weekday_defaults_weekdays_when_working_days_empty(
+        self,
+    ):
         sched = WorkSchedule.objects.create(
             workspace=self.ws,
             name="Sem lista",
@@ -878,7 +897,9 @@ class TimeEntryMonthCountsHttpTests(TestCase):
         )
 
     def test_month_counts_invalid_params(self):
-        r = self.client.get(reverse("user-time-entry-month-counts"), {"year": 1999, "month": 4})
+        r = self.client.get(
+            reverse("user-time-entry-month-counts"), {"year": 1999, "month": 4}
+        )
         self.assertEqual(r.status_code, 400)
 
 
@@ -932,7 +953,9 @@ class UserHomeHistoryTableTests(TestCase):
             client=self.cli,
             name="Proj Histórico",
         )
-        UserProject.objects.create(user=self.member, workspace=self.ws, project=self.proj)
+        UserProject.objects.create(
+            user=self.member, workspace=self.ws, project=self.proj
+        )
         self.client = Client()
         self.client.force_login(self.member)
         s = self.client.session
@@ -956,6 +979,10 @@ class UserHomeHistoryTableTests(TestCase):
         )
         r = self.client.get(reverse("user-home"))
         self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'id="q3-calendar-info-open"')
+        self.assertContains(r, 'aria-controls="q3-calendar-info-dialog"')
+        self.assertContains(r, "Sobre o calendário")
+        self.assertContains(r, "Ctrl+Espaço")
         self.assertContains(r, "Marcador único da linha de histórico")
         self.assertContains(r, "Cliente Histórico")
         self.assertContains(r, "Proj Histórico")
@@ -1064,14 +1091,20 @@ class FinancialFlowTests(TestCase):
             workspace_description="",
         )
         create_hourly_compensation(self.member, self.ws, hourly_rate=Decimal("50.00"))
-        self.client_ref = AppClient.objects.create(workspace=self.ws, name="Cliente Fin")
+        self.client_ref = AppClient.objects.create(
+            workspace=self.ws, name="Cliente Fin"
+        )
         self.project = Project.objects.create(
             workspace=self.ws,
             client=self.client_ref,
             name="Projeto Fin",
         )
-        UserClient.objects.create(user=self.member, workspace=self.ws, client=self.client_ref)
-        UserProject.objects.create(user=self.member, workspace=self.ws, project=self.project)
+        UserClient.objects.create(
+            user=self.member, workspace=self.ws, client=self.client_ref
+        )
+        UserProject.objects.create(
+            user=self.member, workspace=self.ws, project=self.project
+        )
         self.dept = Department.objects.create(workspace=self.ws, name="Financeiro")
         UserDepartment.objects.create(
             user=self.member,
@@ -1150,7 +1183,9 @@ class FinancialFlowTests(TestCase):
         original.refresh_from_db()
         reversal = FinancialEntry.objects.get(reversal_of=original)
         self.assertEqual(reversal.flow_type, FinancialEntry.FlowType.INFLOW)
-        self.assertEqual(reversal.approval_status, FinancialEntry.ApprovalStatus.NOT_REQUIRED)
+        self.assertEqual(
+            reversal.approval_status, FinancialEntry.ApprovalStatus.NOT_REQUIRED
+        )
         self.assertEqual(reversal.amount, original.amount)
         self.assertEqual(reversal.source_time_entry_id, source_entry_id)
         self.assertEqual(reversal.created_by, self.owner)
@@ -1169,7 +1204,9 @@ class FinancialFlowTests(TestCase):
             source_time_entry_id=entry.pk,
             entry_kind=FinancialEntry.EntryKind.TIME_ENTRY_COST,
         )
-        self.assertEqual(original.approval_status, FinancialEntry.ApprovalStatus.PENDING)
+        self.assertEqual(
+            original.approval_status, FinancialEntry.ApprovalStatus.PENDING
+        )
         entry.delete(financial_actor=self.owner)
         self.assertFalse(FinancialEntry.objects.filter(reversal_of=original).exists())
 
@@ -1225,7 +1262,9 @@ class AdminConfigFinancialTests(TestCase):
             last_name="Fin",
         )
         Membership.objects.create(user=self.member, workspace=self.ws, role="manager")
-        self.client_ref = AppClient.objects.create(workspace=self.ws, name="Cliente Admin Fin")
+        self.client_ref = AppClient.objects.create(
+            workspace=self.ws, name="Cliente Admin Fin"
+        )
         self.project = Project.objects.create(
             workspace=self.ws,
             client=self.client_ref,
@@ -1256,7 +1295,9 @@ class AdminConfigFinancialTests(TestCase):
         fin = FinancialEntry.objects.get(entry_kind=FinancialEntry.EntryKind.MANUAL)
         self.assertEqual(fin.created_by, self.admin_user)
         self.assertEqual(fin.client, self.client_ref)
-        self.assertEqual(fin.approval_status, FinancialEntry.ApprovalStatus.NOT_REQUIRED)
+        self.assertEqual(
+            fin.approval_status, FinancialEntry.ApprovalStatus.NOT_REQUIRED
+        )
 
     def test_manual_outflow_starts_pending(self):
         response = self.client.post(
@@ -1410,6 +1451,194 @@ class AdminConfigFinancialTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(BudgetGoal.objects.filter(pk=goal.pk).exists())
 
+    def test_budget_goal_accepts_desired_date_before_limit_date(self):
+        response = self.client.post(
+            reverse("admin-config"),
+            {
+                "action": "create_budget_goal",
+                "goal_create-minimum_target_amount": "1000.00",
+                "goal_create-minimum_target_date": "2026-09-30",
+                "goal_create-desired_target_amount": "2000.00",
+                "goal_create-desired_target_date": "2026-08-15",
+                "goal_create-visibility": BudgetGoal.Visibility.PRIVATE,
+                "goal_create-description": "Entrega antes do limite",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        goal = BudgetGoal.objects.get(description="Entrega antes do limite")
+        self.assertEqual(goal.minimum_target_date, date(2026, 9, 30))
+        self.assertEqual(goal.desired_target_date, date(2026, 8, 15))
+
+    def test_budget_goal_limit_date_label_is_shown(self):
+        BudgetGoal.objects.create(
+            workspace=self.ws,
+            minimum_target_amount=Decimal("1000.00"),
+            minimum_target_date=date(2026, 8, 1),
+            desired_target_amount=Decimal("2000.00"),
+            desired_target_date=date(2026, 9, 1),
+            created_by=self.admin_user,
+            updated_by=self.admin_user,
+        )
+        response = self.client.get(reverse("admin-config"))
+        self.assertContains(response, "Data limite")
+        self.assertNotContains(response, "Data mínima")
+        self.assertNotContains(response, "Data da meta mínima")
+
+    def test_admin_config_actions_redirect_to_their_own_tab(self):
+        task = Task.objects.create(project=self.project, name="Tarefa aba")
+        goal = BudgetGoal.objects.create(
+            workspace=self.ws,
+            minimum_target_amount=Decimal("1000.00"),
+            minimum_target_date=date(2026, 8, 1),
+            desired_target_amount=Decimal("2000.00"),
+            desired_target_date=date(2026, 9, 1),
+            created_by=self.admin_user,
+            updated_by=self.admin_user,
+        )
+        spare_client = AppClient.objects.create(
+            workspace=self.ws, name="Cliente descartável"
+        )
+        spare_project = Project.objects.create(
+            workspace=self.ws, client=self.client_ref, name="Projeto descartável"
+        )
+        cases = (
+            (
+                "#admin-config-ws-clientes",
+                {
+                    "action": "create_client",
+                    "cli_create-name": "Cliente aba",
+                    "cli_create-is_active": "on",
+                },
+            ),
+            (
+                "#admin-config-ws-clientes",
+                {
+                    "action": "update_client",
+                    "client_id": self.client_ref.pk,
+                    "cli_edit-name": "Cliente Admin Fin 2",
+                    "cli_edit-is_active": "on",
+                },
+            ),
+            ("#admin-config-ws-clientes", {"action": "update_client", "client_id": 0}),
+            (
+                "#admin-config-ws-clientes",
+                {"action": "delete_client", "client_id": spare_client.pk},
+            ),
+            (
+                "#admin-config-ws-projetos",
+                {
+                    "action": "create_project",
+                    "prj_create-client": self.client_ref.pk,
+                    "prj_create-name": "Projeto aba",
+                    "prj_create-is_active": "on",
+                },
+            ),
+            (
+                "#admin-config-ws-projetos",
+                {
+                    "action": "update_project",
+                    "project_id": self.project.pk,
+                    "prj_edit-client": self.client_ref.pk,
+                    "prj_edit-name": "Projeto Admin Fin 2",
+                    "prj_edit-is_active": "on",
+                },
+            ),
+            (
+                "#admin-config-ws-projetos",
+                {"action": "update_project", "project_id": 0},
+            ),
+            (
+                "#admin-config-ws-projetos",
+                {"action": "delete_project", "project_id": spare_project.pk},
+            ),
+            (
+                "#admin-config-ws-tarefas",
+                {
+                    "action": "create_task",
+                    "tsk_create-project": self.project.pk,
+                    "tsk_create-name": "Tarefa nova",
+                    "tsk_create-is_active": "on",
+                },
+            ),
+            (
+                "#admin-config-ws-tarefas",
+                {
+                    "action": "update_task",
+                    "task_id": task.pk,
+                    "tsk_edit-project": self.project.pk,
+                    "tsk_edit-name": "Tarefa aba 2",
+                    "tsk_edit-is_active": "on",
+                },
+            ),
+            ("#admin-config-ws-tarefas", {"action": "update_task", "task_id": 0}),
+            ("#admin-config-ws-tarefas", {"action": "delete_task", "task_id": task.pk}),
+            (
+                "#admin-config-ws-caixa",
+                {
+                    "action": "create_financial_entry",
+                    "flow_type": FinancialEntry.FlowType.INFLOW,
+                    "occurred_on": "2026-08-01",
+                    "amount": "10.00",
+                    "description": "Entrada aba",
+                },
+            ),
+            (
+                "#admin-config-ws-metas",
+                {
+                    "action": "create_budget_goal",
+                    "goal_create-minimum_target_amount": "1000.00",
+                    "goal_create-minimum_target_date": "2026-08-01",
+                    "goal_create-desired_target_amount": "2000.00",
+                    "goal_create-desired_target_date": "2026-09-01",
+                    "goal_create-visibility": BudgetGoal.Visibility.PRIVATE,
+                },
+            ),
+            (
+                "#admin-config-ws-metas",
+                {"action": "delete_budget_goal", "budget_goal_id": goal.pk},
+            ),
+        )
+        for fragment, payload in cases:
+            with self.subTest(action=payload["action"], payload=sorted(payload)):
+                response = self.client.post(reverse("admin-config"), payload)
+                self.assertEqual(response.status_code, 302, payload["action"])
+                self.assertEqual(
+                    response["Location"], reverse("admin-config") + fragment
+                )
+
+    def test_admin_home_actions_redirect_to_their_own_tab(self):
+        schedule = WorkSchedule.objects.create(workspace=self.ws, name="Expediente aba")
+        department = Department.objects.create(
+            workspace=self.ws, name="Depto aba", schedule=schedule
+        )
+        link = UserDepartment.objects.create(
+            user=self.member, workspace=self.ws, department=department, is_primary=True
+        )
+        cases = (
+            (
+                "#admin-tt-membros",
+                {"action": "delete_user_department", "user_department_id": link.pk},
+            ),
+            ("#admin-tt-membros", {"action": "assign_user_department", "user_id": "x"}),
+            (
+                "#admin-tt-departamentos",
+                {"action": "update_department", "department_id": 0},
+            ),
+            (
+                "#admin-tt-departamentos",
+                {"action": "delete_department", "department_id": department.pk},
+            ),
+            ("#admin-tt-expedientes", {"action": "update_schedule", "schedule_id": 0}),
+            (
+                "#admin-tt-expedientes",
+                {"action": "delete_schedule", "schedule_id": schedule.pk},
+            ),
+        )
+        for fragment, payload in cases:
+            with self.subTest(action=payload["action"]):
+                response = self.client.post(reverse("admin-home"), payload)
+                self.assertEqual(response.status_code, 302, payload["action"])
+                self.assertEqual(response["Location"], reverse("admin-home") + fragment)
 
     def _png_upload(self) -> SimpleUploadedFile:
         from PIL import Image
@@ -1417,7 +1646,9 @@ class AdminConfigFinancialTests(TestCase):
         buf = BytesIO()
         Image.new("RGB", (8, 8), color=(30, 120, 90)).save(buf, format="PNG")
         buf.seek(0)
-        return SimpleUploadedFile("workspace-logo.png", buf.read(), content_type="image/png")
+        return SimpleUploadedFile(
+            "workspace-logo.png", buf.read(), content_type="image/png"
+        )
 
     def test_admin_config_updates_workspace_logo(self):
         media = Path(tempfile.mkdtemp())
@@ -1492,9 +1723,13 @@ class BudgetGoalVisibilityTests(TestCase):
             workspace_description="",
         )
         Membership.objects.create(user=self.creator, workspace=self.ws, role="manager")
-        Membership.objects.create(user=self.other_member, workspace=self.ws, role="user")
+        Membership.objects.create(
+            user=self.other_member, workspace=self.ws, role="user"
+        )
 
-        self.client_ref = AppClient.objects.create(workspace=self.ws, name="Cliente Goal Visibility")
+        self.client_ref = AppClient.objects.create(
+            workspace=self.ws, name="Cliente Goal Visibility"
+        )
         self.project = Project.objects.create(
             workspace=self.ws,
             client=self.client_ref,
@@ -1513,7 +1748,9 @@ class BudgetGoalVisibilityTests(TestCase):
         )
 
         visible_ids = set(
-            BudgetGoal.visible_for_user(workspace=self.ws, user=self.creator).values_list("id", flat=True)
+            BudgetGoal.visible_for_user(
+                workspace=self.ws, user=self.creator
+            ).values_list("id", flat=True)
         )
         self.assertIn(private_goal.pk, visible_ids)
 
@@ -1529,7 +1766,9 @@ class BudgetGoalVisibilityTests(TestCase):
         )
 
         visible_ids = set(
-            BudgetGoal.visible_for_user(workspace=self.ws, user=self.other_member).values_list("id", flat=True)
+            BudgetGoal.visible_for_user(
+                workspace=self.ws, user=self.other_member
+            ).values_list("id", flat=True)
         )
         self.assertNotIn(private_goal.pk, visible_ids)
 
@@ -1545,9 +1784,15 @@ class BudgetGoalVisibilityTests(TestCase):
         )
 
         visible_ids = set(
-            BudgetGoal.visible_for_user(workspace=self.ws, user=self.other_member).values_list("id", flat=True)
+            BudgetGoal.visible_for_user(
+                workspace=self.ws, user=self.other_member
+            ).values_list("id", flat=True)
         )
-        public_ids = set(BudgetGoal.public_for_workspace(workspace=self.ws).values_list("id", flat=True))
+        public_ids = set(
+            BudgetGoal.public_for_workspace(workspace=self.ws).values_list(
+                "id", flat=True
+            )
+        )
         self.assertIn(public_goal.pk, visible_ids)
         self.assertIn(public_goal.pk, public_ids)
 
@@ -1557,7 +1802,9 @@ class BudgetGoalVisibilityTests(TestCase):
             workspace_name="WS Goal Visibility 2",
             workspace_description="",
         )
-        client_other_ws = AppClient.objects.create(workspace=ws2, name="Cliente de outro WS")
+        client_other_ws = AppClient.objects.create(
+            workspace=ws2, name="Cliente de outro WS"
+        )
         project_other_ws = Project.objects.create(
             workspace=ws2,
             client=client_other_ws,
@@ -1665,7 +1912,9 @@ class JobRoleRefactorTests(TestCase):
 
         self.role_dev = JobRole.objects.create(workspace=self.ws, name="Dev")
         self.role_qa = JobRole.objects.create(workspace=self.ws, name="QA")
-        self.role_other_ws = JobRole.objects.create(workspace=self.ws_other, name="Other WS Role")
+        self.role_other_ws = JobRole.objects.create(
+            workspace=self.ws_other, name="Other WS Role"
+        )
 
     def test_create_job_role_for_workspace(self):
         role = JobRole.objects.create(
@@ -1827,8 +2076,12 @@ class UserAccountAvatarTests(TestCase):
         media = Path(tempfile.mkdtemp())
         self.addCleanup(lambda: shutil.rmtree(media, ignore_errors=True))
         with self.settings(MEDIA_ROOT=str(media)):
-            bad = SimpleUploadedFile("x.bin", b"not an image", content_type="application/octet-stream")
-            self.client.post(reverse("user-account"), {"action": "update_avatar", "avatar": bad})
+            bad = SimpleUploadedFile(
+                "x.bin", b"not an image", content_type="application/octet-stream"
+            )
+            self.client.post(
+                reverse("user-account"), {"action": "update_avatar", "avatar": bad}
+            )
         self.member.refresh_from_db()
         self.assertFalse(self.member.avatar.name)
 
@@ -1837,10 +2090,14 @@ class UserAccountAvatarTests(TestCase):
         self.addCleanup(lambda: shutil.rmtree(media, ignore_errors=True))
         with self.settings(MEDIA_ROOT=str(media)):
             up = self._png_upload()
-            self.client.post(reverse("user-account"), {"action": "update_avatar", "avatar": up})
+            self.client.post(
+                reverse("user-account"), {"action": "update_avatar", "avatar": up}
+            )
             self.member.refresh_from_db()
             self.assertTrue(self.member.avatar.name)
-            r = self.client.post(reverse("user-account"), {"action": "remove_avatar"}, follow=True)
+            r = self.client.post(
+                reverse("user-account"), {"action": "remove_avatar"}, follow=True
+            )
         self.assertEqual(r.status_code, 200)
         self.member.refresh_from_db()
         self.assertFalse(self.member.avatar.name)
@@ -1894,10 +2151,14 @@ class AdminAccountAvatarHttpTests(TestCase):
         self.addCleanup(lambda: shutil.rmtree(media, ignore_errors=True))
         with self.settings(MEDIA_ROOT=str(media)):
             up = self._png_upload()
-            self.client.post(reverse("admin-account"), {"action": "update_avatar", "avatar": up})
+            self.client.post(
+                reverse("admin-account"), {"action": "update_avatar", "avatar": up}
+            )
             self.admin.refresh_from_db()
             self.assertTrue(self.admin.avatar.name)
-            r = self.client.post(reverse("admin-account"), {"action": "remove_avatar"}, follow=True)
+            r = self.client.post(
+                reverse("admin-account"), {"action": "remove_avatar"}, follow=True
+            )
         self.assertEqual(r.status_code, 200)
         self.admin.refresh_from_db()
         self.assertFalse(self.admin.avatar.name)
@@ -1981,35 +2242,136 @@ class CompensationPayCalculationTests(TestCase):
         self.assertEqual(e_jan.pay_amount_snapshot, Decimal("80.00"))
         self.assertEqual(e_feb.pay_amount_snapshot, Decimal("90.00"))
 
-    def test_monthly_fixed_uses_expected_hours_of_month(self):
+    def test_fixed_salary_uses_estimated_monthly_hours(self):
         CompensationHistory.objects.create(
             employee_profile=self.profile,
             compensation_type=CompensationHistory.CompensationType.MONTHLY,
             monthly_salary=Decimal("4000.00"),
-            monthly_salary_is_fixed=True,
-            start_date=date(2026, 4, 1),
-        )
-        from app.compensation_pay import expected_working_hours_in_month
-
-        expected_h = expected_working_hours_in_month(2026, 4, self.sched)
-        self.assertGreater(expected_h, Decimal("0"))
-        entry = self._saved_entry(date=date(2026, 4, 7), hours=Decimal("1"))
-        hourly_eff = Decimal("4000.00") / expected_h
-        self.assertEqual(entry.pay_amount_snapshot, (hourly_eff * Decimal("1")).quantize(Decimal("0.01")))
-        self.assertEqual(entry.expected_month_hours_snapshot.quantize(Decimal("0.0001")), expected_h.quantize(Decimal("0.0001")))
-
-    def test_monthly_non_fixed_uses_reference_hours(self):
-        CompensationHistory.objects.create(
-            employee_profile=self.profile,
-            compensation_type=CompensationHistory.CompensationType.MONTHLY,
-            monthly_salary=Decimal("4000.00"),
-            monthly_salary_is_fixed=False,
-            monthly_reference_hours=Decimal("160.00"),
+            estimated_monthly_hours=Decimal("160.00"),
             start_date=date(2026, 5, 1),
         )
         entry = self._saved_entry(date=date(2026, 5, 12), hours=Decimal("2"))
         self.assertEqual(entry.pay_amount_snapshot, Decimal("50.00"))
+        self.assertEqual(entry.effective_hourly_rate_snapshot, Decimal("25.0000"))
         self.assertEqual(entry.expected_month_hours_snapshot, Decimal("160.0000"))
+
+    def test_fixed_salary_rate_does_not_depend_on_month_or_schedule(self):
+        """Abril/2026 tem 22 dias úteis e fevereiro/2026 tem 20: o valor-hora é o mesmo."""
+        CompensationHistory.objects.create(
+            employee_profile=self.profile,
+            compensation_type=CompensationHistory.CompensationType.MONTHLY,
+            monthly_salary=Decimal("4400.00"),
+            estimated_monthly_hours=Decimal("176.00"),
+            start_date=date(2026, 1, 1),
+        )
+        feb = self._saved_entry(date=date(2026, 2, 10), hours=Decimal("1"))
+        apr = self._saved_entry(date=date(2026, 4, 7), hours=Decimal("1"))
+        self.assertEqual(feb.pay_amount_snapshot, Decimal("25.00"))
+        self.assertEqual(apr.pay_amount_snapshot, Decimal("25.00"))
+
+    def test_fixed_salary_requires_estimated_monthly_hours(self):
+        with self.assertRaises(ValidationError) as ctx:
+            CompensationHistory.objects.create(
+                employee_profile=self.profile,
+                compensation_type=CompensationHistory.CompensationType.MONTHLY,
+                monthly_salary=Decimal("4000.00"),
+                start_date=date(2026, 5, 1),
+            )
+        self.assertIn("estimated_monthly_hours", ctx.exception.message_dict)
+
+    def test_hourly_estimated_hours_are_optional_and_do_not_change_pay(self):
+        ch = CompensationHistory.objects.create(
+            employee_profile=self.profile,
+            compensation_type=CompensationHistory.CompensationType.HOURLY,
+            hourly_rate=Decimal("30.00"),
+            estimated_monthly_hours=Decimal("120.00"),
+            start_date=date(2026, 9, 1),
+        )
+        entry = self._saved_entry(date=date(2026, 9, 3), hours=Decimal("2"))
+        self.assertEqual(entry.pay_amount_snapshot, Decimal("60.00"))
+        self.assertIsNone(entry.expected_month_hours_snapshot)
+        self.assertEqual(ch.estimated_monthly_total, Decimal("3600.00"))
+        self.assertIsNone(ch.estimated_hourly_rate)
+
+    def test_estimate_properties_for_fixed_salary(self):
+        ch = CompensationHistory.objects.create(
+            employee_profile=self.profile,
+            compensation_type=CompensationHistory.CompensationType.MONTHLY,
+            monthly_salary=Decimal("3300.00"),
+            estimated_monthly_hours=Decimal("220.00"),
+            start_date=date(2026, 10, 1),
+        )
+        self.assertEqual(ch.estimated_hourly_rate, Decimal("15.00"))
+        self.assertIsNone(ch.estimated_monthly_total)
+
+    def _compensation_form(self, **overrides):
+        data = {
+            "ch-employee_profile": self.profile.pk,
+            "ch-compensation_type": CompensationHistory.CompensationType.MONTHLY,
+            "ch-monthly_salary": "4000.00",
+            "ch-hourly_rate": "",
+            "ch-estimated_monthly_hours": "160",
+            "ch-start_date": "2026-11-01",
+            "ch-end_date": "",
+        }
+        data.update(overrides)
+        return CompensationHistoryForm(data, prefix="ch", workspace=self.ws)
+
+    def test_form_saves_fixed_salary(self):
+        form = self._compensation_form()
+        self.assertTrue(form.is_valid(), form.errors)
+        ch = form.save()
+        self.assertEqual(
+            ch.compensation_type, CompensationHistory.CompensationType.MONTHLY
+        )
+        self.assertEqual(ch.monthly_salary, Decimal("4000.00"))
+        self.assertEqual(ch.estimated_monthly_hours, Decimal("160"))
+        self.assertIsNone(ch.hourly_rate)
+
+    def test_form_fixed_salary_without_hours_is_invalid(self):
+        form = self._compensation_form(**{"ch-estimated_monthly_hours": ""})
+        self.assertFalse(form.is_valid())
+        self.assertIn("estimated_monthly_hours", form.errors)
+
+    def test_form_saves_hourly_without_estimated_hours(self):
+        form = self._compensation_form(
+            **{
+                "ch-compensation_type": CompensationHistory.CompensationType.HOURLY,
+                "ch-monthly_salary": "",
+                "ch-hourly_rate": "45.50",
+                "ch-estimated_monthly_hours": "",
+            }
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        ch = form.save()
+        self.assertEqual(ch.hourly_rate, Decimal("45.50"))
+        self.assertIsNone(ch.estimated_monthly_hours)
+        self.assertIsNone(ch.monthly_salary)
+
+    def test_form_ignores_value_left_in_the_other_type_field(self):
+        """O campo do outro tipo fica oculto na tela; o valor esquecido nele é descartado."""
+        form = self._compensation_form(
+            **{
+                "ch-compensation_type": CompensationHistory.CompensationType.HOURLY,
+                "ch-monthly_salary": "4000.00",
+                "ch-hourly_rate": "45.50",
+            }
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        ch = form.save()
+        self.assertIsNone(ch.monthly_salary)
+        self.assertEqual(ch.hourly_rate, Decimal("45.50"))
+
+    def test_form_hourly_without_rate_is_invalid(self):
+        form = self._compensation_form(
+            **{
+                "ch-compensation_type": CompensationHistory.CompensationType.HOURLY,
+                "ch-monthly_salary": "",
+                "ch-hourly_rate": "",
+            }
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn("hourly_rate", form.errors)
 
     def test_edit_saved_entry_recalculates_snapshot(self):
         CompensationHistory.objects.create(
@@ -2054,7 +2416,9 @@ class CompensationPayCalculationTests(TestCase):
             start_date=date(2026, 8, 1),
         )
         entry = self._saved_entry(date=date(2026, 8, 5), hours=Decimal("2"))
-        fin = FinancialEntry.objects.get(time_entry=entry, entry_kind=FinancialEntry.EntryKind.TIME_ENTRY_COST)
+        fin = FinancialEntry.objects.get(
+            time_entry=entry, entry_kind=FinancialEntry.EntryKind.TIME_ENTRY_COST
+        )
         self.assertEqual(fin.amount, entry.pay_amount_snapshot)
         # Estorno só é gerado para custo já aprovado; pendente não entra no saldo.
         fin.approval_status = FinancialEntry.ApprovalStatus.APPROVED
@@ -2287,7 +2651,9 @@ class AdminDashboardDataTests(TestCase):
             hours=Decimal("1.00"),
         )
         dash = build_admin_dashboard(self.ws, "7d")
-        rows = [r for r in dash["project_budget_rows"] if r["name"] == "Proj Sem Budget"]
+        rows = [
+            r for r in dash["project_budget_rows"] if r["name"] == "Proj Sem Budget"
+        ]
         self.assertEqual(len(rows), 0)
 
 
@@ -2357,7 +2723,9 @@ class MuralMemberApiTests(TestCase):
             workspace_name="Outro WS",
             workspace_description="",
         )
-        self.cli_other = AppClient.objects.create(workspace=self.ws_other, name="Cli Outro")
+        self.cli_other = AppClient.objects.create(
+            workspace=self.ws_other, name="Cli Outro"
+        )
         self.proj_other = Project.objects.create(
             workspace=self.ws_other,
             client=self.cli_other,
@@ -2372,7 +2740,12 @@ class MuralMemberApiTests(TestCase):
 
     def test_mural_default_columns_created(self):
         self._session_ws(self.member_a, self.ws)
-        self.assertEqual(PrivateBoardColumn.objects.filter(workspace=self.ws, user=self.member_a).count(), 0)
+        self.assertEqual(
+            PrivateBoardColumn.objects.filter(
+                workspace=self.ws, user=self.member_a
+            ).count(),
+            0,
+        )
         r = self.client.get(reverse("user-mural-data"))
         self.assertEqual(r.status_code, 200)
         data = json.loads(r.content)
@@ -2383,7 +2756,9 @@ class MuralMemberApiTests(TestCase):
         self.assertIn("Rascunho", names)
         self.assertIn("Concluído", names)
         self.assertEqual(
-            PrivateBoardColumn.objects.filter(workspace=self.ws, user=self.member_a).count(),
+            PrivateBoardColumn.objects.filter(
+                workspace=self.ws, user=self.member_a
+            ).count(),
             7,
         )
 
@@ -2435,7 +2810,9 @@ class MuralMemberApiTests(TestCase):
     def test_rename_private_column(self):
         self._session_ws(self.member_a, self.ws)
         self.client.get(reverse("user-mural-data"))
-        col = PrivateBoardColumn.objects.filter(workspace=self.ws, user=self.member_a).first()
+        col = PrivateBoardColumn.objects.filter(
+            workspace=self.ws, user=self.member_a
+        ).first()
         assert col is not None
         r = self.client.patch(
             reverse("user-mural-column-update", kwargs={"column_id": col.pk}),
@@ -2449,7 +2826,9 @@ class MuralMemberApiTests(TestCase):
     def test_create_private_card_and_move_to_public(self):
         self._session_ws(self.member_a, self.ws)
         self.client.get(reverse("user-mural-data"))
-        col = PrivateBoardColumn.objects.filter(workspace=self.ws, user=self.member_a).first()
+        col = PrivateBoardColumn.objects.filter(
+            workspace=self.ws, user=self.member_a
+        ).first()
         r1 = self.client.post(
             reverse("user-mural-card-create"),
             data=json.dumps(
@@ -2463,7 +2842,9 @@ class MuralMemberApiTests(TestCase):
         )
         self.assertEqual(r1.status_code, 201)
         card_id = json.loads(r1.content)["card"]["id"]
-        r2 = self.client.post(reverse("user-mural-card-move-to-public", kwargs={"card_id": card_id}))
+        r2 = self.client.post(
+            reverse("user-mural-card-move-to-public", kwargs={"card_id": card_id})
+        )
         self.assertEqual(r2.status_code, 200, msg=r2.content.decode())
         card = BoardCard.objects.get(pk=card_id)
         self.assertEqual(card.visibility, BoardCard.Visibility.PUBLIC)
@@ -2472,7 +2853,9 @@ class MuralMemberApiTests(TestCase):
     def test_reorder_private_card(self):
         self._session_ws(self.member_a, self.ws)
         self.client.get(reverse("user-mural-data"))
-        col = PrivateBoardColumn.objects.filter(workspace=self.ws, user=self.member_a).first()
+        col = PrivateBoardColumn.objects.filter(
+            workspace=self.ws, user=self.member_a
+        ).first()
         r1 = self.client.post(
             reverse("user-mural-card-create"),
             data=json.dumps(
@@ -2525,16 +2908,18 @@ class MuralMemberApiTests(TestCase):
         )
         self.assertEqual(r3.status_code, 200)
         ordered = list(
-            BoardCard.objects.filter(workspace=self.ws, visibility=BoardCard.Visibility.PUBLIC).order_by(
-                "position", "pk"
-            )
+            BoardCard.objects.filter(
+                workspace=self.ws, visibility=BoardCard.Visibility.PUBLIC
+            ).order_by("position", "pk")
         )
         self.assertEqual([c.pk for c in ordered], [id2, id1])
 
     def test_card_fk_must_belong_to_workspace(self):
         self._session_ws(self.member_a, self.ws)
         self.client.get(reverse("user-mural-data"))
-        col = PrivateBoardColumn.objects.filter(workspace=self.ws, user=self.member_a).first()
+        col = PrivateBoardColumn.objects.filter(
+            workspace=self.ws, user=self.member_a
+        ).first()
         r = self.client.post(
             reverse("user-mural-card-create"),
             data=json.dumps(
@@ -2553,7 +2938,9 @@ class MuralMemberApiTests(TestCase):
         self._session_ws(self.member_a, self.ws)
         self.client.get(reverse("user-mural-data"))
         cols = list(
-            PrivateBoardColumn.objects.filter(workspace=self.ws, user=self.member_a).order_by("position", "pk")
+            PrivateBoardColumn.objects.filter(
+                workspace=self.ws, user=self.member_a
+            ).order_by("position", "pk")
         )
         self.assertGreaterEqual(len(cols), 3)
         new_order = [cols[2].pk, cols[0].pk, cols[1].pk] + [c.pk for c in cols[3:]]
@@ -2564,7 +2951,9 @@ class MuralMemberApiTests(TestCase):
         )
         self.assertEqual(r.status_code, 200, msg=r.content.decode())
         refreshed = list(
-            PrivateBoardColumn.objects.filter(workspace=self.ws, user=self.member_a).order_by("position", "pk")
+            PrivateBoardColumn.objects.filter(
+                workspace=self.ws, user=self.member_a
+            ).order_by("position", "pk")
         )
         self.assertEqual([c.pk for c in refreshed], new_order)
 
@@ -2588,14 +2977,20 @@ class MuralMemberApiTests(TestCase):
         self._session_ws(self.member_a, self.ws)
         self.client.get(reverse("user-mural-data"))
         cols = list(
-            PrivateBoardColumn.objects.filter(workspace=self.ws, user=self.member_a).order_by("position", "pk")
+            PrivateBoardColumn.objects.filter(
+                workspace=self.ws, user=self.member_a
+            ).order_by("position", "pk")
         )
         self.assertGreaterEqual(len(cols), 2)
         c0, c1 = cols[0], cols[1]
         r1 = self.client.post(
             reverse("user-mural-card-create"),
             data=json.dumps(
-                {"visibility": "private", "private_column_id": c0.pk, "title": "Na coluna 0"}
+                {
+                    "visibility": "private",
+                    "private_column_id": c0.pk,
+                    "title": "Na coluna 0",
+                }
             ),
             content_type="application/json",
         )
@@ -2603,7 +2998,11 @@ class MuralMemberApiTests(TestCase):
         self.client.post(
             reverse("user-mural-card-create"),
             data=json.dumps(
-                {"visibility": "private", "private_column_id": c1.pk, "title": "Fixo coluna 1"}
+                {
+                    "visibility": "private",
+                    "private_column_id": c1.pk,
+                    "title": "Fixo coluna 1",
+                }
             ),
             content_type="application/json",
         )
@@ -2650,15 +3049,21 @@ class MuralMemberApiTests(TestCase):
     def test_member_moves_private_to_public_only_members_lane(self):
         self._session_ws(self.member_a, self.ws)
         self.client.get(reverse("user-mural-data"))
-        col = PrivateBoardColumn.objects.filter(workspace=self.ws, user=self.member_a).first()
+        col = PrivateBoardColumn.objects.filter(
+            workspace=self.ws, user=self.member_a
+        ).first()
         assert col is not None
         r1 = self.client.post(
             reverse("user-mural-card-create"),
-            data=json.dumps({"visibility": "private", "private_column_id": col.pk, "title": "Mover"}),
+            data=json.dumps(
+                {"visibility": "private", "private_column_id": col.pk, "title": "Mover"}
+            ),
             content_type="application/json",
         )
         card_id = json.loads(r1.content)["card"]["id"]
-        r2 = self.client.post(reverse("user-mural-card-move-to-public", kwargs={"card_id": card_id}))
+        r2 = self.client.post(
+            reverse("user-mural-card-move-to-public", kwargs={"card_id": card_id})
+        )
         self.assertEqual(r2.status_code, 200, msg=r2.content.decode())
         card = BoardCard.objects.get(pk=card_id)
         self.assertEqual(card.public_lane, BoardCard.PublicLane.MEMBERS)
@@ -2706,7 +3111,9 @@ class MuralMemberApiTests(TestCase):
             content_type="application/json",
         )
         self.assertEqual(r_upd.status_code, 403)
-        r_del = self.client.delete(reverse("user-mural-card-delete", kwargs={"card_id": card.pk}))
+        r_del = self.client.delete(
+            reverse("user-mural-card-delete", kwargs={"card_id": card.pk})
+        )
         self.assertEqual(r_del.status_code, 403)
 
     def test_copy_public_card_to_private_creates_copy_and_preserves_original(self):
@@ -2793,7 +3200,9 @@ class AdminMuralApiTests(TestCase):
             workspace_name="WS Outro",
             workspace_description="",
         )
-        Membership.objects.create(user=self.member, workspace=self.ws_other, role="user")
+        Membership.objects.create(
+            user=self.member, workspace=self.ws_other, role="user"
+        )
 
     def _session_admin(self):
         self.client.force_login(self.admin)
@@ -2866,12 +3275,20 @@ class AdminMuralApiTests(TestCase):
 
         r_private = self.client.post(
             reverse("user-mural-card-create"),
-            data=json.dumps({"visibility": "private", "private_column_id": col_id, "title": "Privado"}),
+            data=json.dumps(
+                {
+                    "visibility": "private",
+                    "private_column_id": col_id,
+                    "title": "Privado",
+                }
+            ),
             content_type="application/json",
         )
         self.assertEqual(r_private.status_code, 201)
         private_id = json.loads(r_private.content)["card"]["id"]
-        r_move = self.client.post(reverse("user-mural-card-move-to-public", kwargs={"card_id": private_id}))
+        r_move = self.client.post(
+            reverse("user-mural-card-move-to-public", kwargs={"card_id": private_id})
+        )
         self.assertEqual(r_move.status_code, 403)
 
     def test_admin_unlock_members_lane_restores_member_publish(self):
@@ -2924,7 +3341,11 @@ class AdminMuralApiTests(TestCase):
             position=0,
         )
         self._session_admin()
-        r = self.client.post(reverse("admin-mural-members-lane-clear"), data=json.dumps({}), content_type="application/json")
+        r = self.client.post(
+            reverse("admin-mural-members-lane-clear"),
+            data=json.dumps({}),
+            content_type="application/json",
+        )
         self.assertEqual(r.status_code, 200)
         self.assertFalse(
             BoardCard.objects.filter(
@@ -2993,7 +3414,9 @@ class MuralStatusPaletteTests(TestCase):
             workspace_description="",
         )
         Membership.objects.create(user=self.member, workspace=self.ws, role="user")
-        Membership.objects.create(user=self.member, workspace=self.ws_other, role="user")
+        Membership.objects.create(
+            user=self.member, workspace=self.ws_other, role="user"
+        )
 
     def _session_admin(self, ws: Workspace | None = None):
         self.client.force_login(self.admin)
@@ -3071,7 +3494,9 @@ class MuralStatusPaletteTests(TestCase):
             content_type="application/json",
         )
         self.assertEqual(r.status_code, 200, msg=r.content.decode())
-        mural = json.loads(self.client.get(reverse("admin-mural-data")).content)["mural"]
+        mural = json.loads(self.client.get(reverse("admin-mural-data")).content)[
+            "mural"
+        ]
         names = [s["name"] for s in mural["mural_statuses_all"]]
         self.assertEqual(names, ["B", "A"])
 

@@ -13,8 +13,13 @@
                 <div class="admin-members-add-body">
                     <p class="admin-members-add-hint">Gestão · convidar membro (role baixa na plataforma)</p>
                     <p class="admin-members-add-lead">
+                        {% if workspace_access.is_owner %}
                         Vincula um <strong>usuário da plataforma (membro)</strong> a um dos seus workspaces.
-                        Papéis de admin dentro do workspace são configuráveis no modelo de membership.
+                        O nível de acesso (Membro ou Moderador) é definido depois, em Configurações › Membros.
+                        {% else %}
+                        Vincula um <strong>usuário da plataforma (membro)</strong> ao workspace
+                        <strong>{{ workspace_access.workspace.workspace_name }}</strong>. O nível de acesso é definido pelo gestor.
+                        {% endif %}
                     </p>
 
                     <form
@@ -79,7 +84,11 @@
                     </form>
 
                     <p class="admin-members-add-back">
+                        {% if workspace_access.is_owner %}
                         <a href="{% url 'admin-workspaces' %}">Voltar aos workspaces</a>
+                        {% else %}
+                        <a href="{% url 'admin-config' %}#admin-config-ws-membros">Voltar aos membros</a>
+                        {% endif %}
                     </p>
                 </div>
             </article>

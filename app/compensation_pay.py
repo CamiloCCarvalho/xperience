@@ -8,30 +8,25 @@ Fórmulas (valor do apontamento = ``pay_amount``):
 
 - **hourly**: ``pay_amount = horas_apontamento * hourly_rate`` (taxa vigente na data).
 
-- **monthly + salário fixo** (``monthly_salary_is_fixed`` é True ou nulo em registros legados):
-  ``valor_hora_efetivo = monthly_salary / horas_previstas_mes`` (expediente do
-  departamento do apontamento na data do cálculo; congelado em snapshot).
-  ``pay_amount = horas_apontamento * valor_hora_efetivo``.
+- **monthly (salário fixo)**: ``valor_hora = monthly_salary / estimated_monthly_hours``;
+  ``pay_amount = horas_apontamento * valor_hora``. As horas estimadas são informadas
+  pelo gestor (não dependem do expediente nem dos feriados do mês) e ficam congeladas
+  em ``expected_month_hours_snapshot``.
 
-- **monthly + salário não fixo** (``monthly_salary_is_fixed`` é False):
-  ``valor_hora_base = monthly_salary / monthly_reference_hours``;
-  ``pay_amount = horas_apontamento * valor_hora_base``.
+Snapshots gravados antes desta regra permanecem como estão.
 """
 
 from __future__ import annotations
 
 from calendar import monthrange
 from datetime import date
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 from typing import TypedDict
 
 from django.core.exceptions import ValidationError
 from django.db import models
 
-from app.models import CompensationHistory, EmployeeProfile, TimeEntry, User, WorkSchedule, Workspace
-
-_DEFAULT_MONTHLY_HOURS = Decimal("160")
-_DAY_KEY_BY_WEEKDAY = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+from app.models import CompensationHistory, EmployeeProfile, TimeEntry, User, Workspace
 
 
 def quantize_money(value: Decimal) -> Decimal:
@@ -40,27 +35,6 @@ def quantize_money(value: Decimal) -> Decimal:
 
 def quantize_rate(value: Decimal) -> Decimal:
     return value.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
-
-
-def expected_working_hours_in_month(year: int, month: int, schedule: WorkSchedule | None) -> Decimal:
-    """Total de horas previstas no mês (dias úteis da escala × horas/dia)."""
-    if schedule is None or not getattr(schedule, "expected_hours_per_day", None):
-        return _DEFAULT_MONTHLY_HOURS
-
-    working_days = list(schedule.working_days or [])
-    if not working_days:
-        working_days = ["mon", "tue", "wed", "thu", "fri"]
-
-    _, days_in_month = monthrange(year, month)
-    worked_days = 0
-    allowed = set(working_days)
-    for day in range(1, days_in_month + 1):
-        current = date(year, month, day)
-        if _DAY_KEY_BY_WEEKDAY[current.weekday()] in allowed:
-            worked_days += 1
-
-    total = Decimal(worked_days) * Decimal(schedule.expected_hours_per_day)
-    return total if total > 0 else _DEFAULT_MONTHLY_HOURS
 
 
 def time_entry_hours_decimal(entry: TimeEntry) -> Decimal:
@@ -72,7 +46,9 @@ def time_entry_hours_decimal(entry: TimeEntry) -> Decimal:
         return Decimal(str(entry.hours))
     if entry.duration_minutes is not None:
         return Decimal(entry.duration_minutes) / Decimal("60")
-    raise ValidationError("Apontamento salvo sem duração válida para cálculo de remuneração.")
+    raise ValidationError(
+        "Apontamento salvo sem duração válida para cálculo de remuneração."
+    )
 
 
 def get_compensation_for_user_on_date(
@@ -80,16 +56,22 @@ def get_compensation_for_user_on_date(
 ) -> CompensationHistory:
     profile = EmployeeProfile.objects.filter(user=user, workspace=workspace).first()
     if profile is None:
-        raise ValidationError("Colaborador sem vínculo empregatício no workspace para cálculo de remuneração.")
+        raise ValidationError(
+            "Colaborador sem vínculo empregatício no workspace para cálculo de remuneração."
+        )
 
     compensation = (
-        CompensationHistory.objects.filter(employee_profile=profile, start_date__lte=on_date)
+        CompensationHistory.objects.filter(
+            employee_profile=profile, start_date__lte=on_date
+        )
         .filter(models.Q(end_date__isnull=True) | models.Q(end_date__gte=on_date))
         .order_by("-start_date", "-pk")
         .first()
     )
     if compensation is None:
-        raise ValidationError("Não existe remuneração vigente para este colaborador na data do apontamento.")
+        raise ValidationError(
+            "Não existe remuneração vigente para este colaborador na data do apontamento."
+        )
     return compensation
 
 
@@ -110,11 +92,12 @@ def compute_time_entry_pay(entry: TimeEntry) -> PayComputationResult:
     Exige ``status == saved`` e dados de duração coerentes com ``full_clean``.
     """
     if entry.status != TimeEntry.Status.SAVED:
-        raise ValidationError("Apenas apontamentos salvos têm valor de remuneração calculável.")
+        raise ValidationError(
+            "Apenas apontamentos salvos têm valor de remuneração calculável."
+        )
 
     compensation = get_compensation_for_entry(entry)
     hours = time_entry_hours_decimal(entry)
-    schedule = getattr(entry.department, "schedule", None)
 
     if compensation.compensation_type == CompensationHistory.CompensationType.HOURLY:
         assert compensation.hourly_rate is not None
@@ -130,35 +113,20 @@ def compute_time_entry_pay(entry: TimeEntry) -> PayComputationResult:
     assert compensation.monthly_salary is not None
     salary = Decimal(str(compensation.monthly_salary))
 
-    is_fixed = compensation.monthly_salary_is_fixed
-    if is_fixed is None:
-        is_fixed = True
-
-    if is_fixed:
-        expected = expected_working_hours_in_month(entry.date.year, entry.date.month, schedule)
-        if expected <= 0:
-            raise ValidationError("Horas previstas inválidas para cálculo do salário mensal fixo.")
-        effective = salary / expected
-        amount = quantize_money(effective * hours)
-        exp_snap = expected.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
-        return PayComputationResult(
-            amount=amount,
-            effective_hourly_rate=quantize_rate(effective),
-            expected_month_hours=exp_snap,
-            compensation_history_id=compensation.pk,
+    estimated = compensation.estimated_monthly_hours
+    if estimated is None or estimated <= 0:
+        raise ValidationError(
+            "Informe as horas estimadas por mês (maiores que zero) para o salário fixo."
         )
-
-    ref = compensation.monthly_reference_hours
-    if ref is None or ref <= 0:
-        raise ValidationError("Informe horas base mensais (maiores que zero) para remuneração mensal não fixa.")
-    ref_dec = Decimal(str(ref))
-    effective = salary / ref_dec
+    estimated_dec = Decimal(str(estimated))
+    effective = salary / estimated_dec
     amount = quantize_money(effective * hours)
-    ref_snap = ref_dec.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
     return PayComputationResult(
         amount=amount,
         effective_hourly_rate=quantize_rate(effective),
-        expected_month_hours=ref_snap,
+        expected_month_hours=estimated_dec.quantize(
+            Decimal("0.0001"), rounding=ROUND_HALF_UP
+        ),
         compensation_history_id=compensation.pk,
     )
 

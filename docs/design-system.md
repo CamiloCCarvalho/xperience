@@ -15,7 +15,9 @@ Os tokens ficam em `base_static/global/css/global_style.css` e valem para o site
 | `--green-light` | Verde principal (`#27ae60`): marca, botão primário, item ativo, foco |
 | `--green-dark` | Verde de apoio (`#219150`) e hover de scrollbar |
 | `--xp-green-hover` | Hover de botão verde (`#2bc66c`) |
-| `--xp-on-accent` | Texto sobre fundo verde (`#ffffff`) |
+| `--xp-on-accent` | Texto sobre fundo verde ou aqua (`#ffffff`) |
+| `--xp-accent-aqua` | Botão de adicionar sobre a faixa verde de seção (`#0e7c94`) |
+| `--xp-accent-aqua-hover` | Hover do botão de adicionar aqua (`#0b6a80`) |
 | `--color-bg-primary` | Fundo da área autenticada |
 | `--color-bg-secondary` | Superfície de card autenticado |
 | `--color-title` | Título na área autenticada |
@@ -110,9 +112,18 @@ Botão de ação da área de workspaces:
 <button type="button" class="workspace-create-btn">Criar workspace</button>
 ```
 
+Botão de adicionar dentro da faixa verde de uma seção (mural):
+
+```html
+<button type="button" class="member-mural-btn member-mural-btn--small member-mural-btn--add">
+  <i class="fas fa-plus" aria-hidden="true"></i>Nova coluna
+</button>
+```
+
 Regras:
 
 - Ação principal é verde, sem borda, com raio `--xp-radius-sm`.
+- Sobre a faixa verde, o botão de adicionar usa `--xp-accent-aqua`, texto e ícone `--xp-on-accent`, ícone `+` à esquerda e borda clara translúcida de `1px`. Não use o gradiente verde nem o botão transparente ali: eles se confundem com a faixa.
 - Hover sobe `1px` e usa `--xp-green-hover`.
 - Não crie uma segunda classe de botão primário para a mesma função.
 - Botão só de ícone, na área admin, segue o padrão de lista já usado nas telas de templates, expedientes, departamentos e membros.

@@ -55,10 +55,12 @@
                                         <span class="dash-kpi-label">Horas apontadas no período</span>
                                         <strong class="dash-kpi-value">{{ dashboard.total_logged_hours_fmt }} h</strong>
                                     </div>
+                                    {% if dashboard.show_team_cost %}
                                     <div class="dash-kpi-card">
                                         <span class="dash-kpi-label">Custo da equipe no período</span>
                                         <strong class="dash-kpi-value">R$ {{ dashboard.team_cost_total_fmt }}</strong>
                                     </div>
+                                    {% endif %}
                                 {% endif %}
                             </div>
                         </section>
