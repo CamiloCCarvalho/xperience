@@ -3,9 +3,12 @@
 import os
 import sys
 
+from xperience.bootstrap_env import load_local_env
+
 
 def main():
     """Run administrative tasks."""
+    load_local_env()
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "xperience.settings")
     try:
         from django.core.management import execute_from_command_line

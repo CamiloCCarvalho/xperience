@@ -33,6 +33,17 @@ def _csv_env(name: str) -> list[str]:
     return [item.strip() for item in raw.split(",") if item.strip()]
 
 
+def _database_url_from_env() -> str:
+    """Normaliza DATABASE_URL (evita valores tipo \"\"\"\" vindos do dashboard)."""
+    raw = os.environ.get("DATABASE_URL")
+    if raw is None:
+        return ""
+    url = raw.strip()
+    if len(url) >= 2 and url[0] == url[-1] and url[0] in "\"'":
+        url = url[1:-1].strip()
+    return url
+
+
 def _load_secret_key() -> str:
     """Lê SECRET_KEY do ambiente ou persiste uma chave local fora do git."""
     from_env = os.environ.get("SECRET_KEY", "").strip()
@@ -144,15 +155,26 @@ WSGI_APPLICATION = "xperience.wsgi.application"
 # Database
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
 
-_database_url = os.environ.get("DATABASE_URL", "").strip()
+_database_url = _database_url_from_env()
 if _database_url:
-    DATABASES = {
-        "default": dj_database_url.parse(
+    try:
+        _default_db = dj_database_url.parse(
             _database_url,
             conn_max_age=600,
             conn_health_checks=True,
-        ),
-    }
+        )
+    except ValueError as exc:
+        raise ImproperlyConfigured(
+            "DATABASE_URL está definida mas é inválida. No Render, cole a URL "
+            "completa do Neon (postgresql://...), sem aspas. "
+            f"Erro: {exc}"
+        ) from exc
+    DATABASES = {"default": _default_db}
+elif not DEBUG:
+    raise ImproperlyConfigured(
+        "DATABASE_URL é obrigatória em produção (DJANGO_DEBUG=false). "
+        "No Render: Environment → DATABASE_URL → URL pooled do Neon."
+    )
 else:
     DATABASES = {
         "default": {

@@ -1,4 +1,5 @@
-# Blueprint Render (branch mvp). Após criar o Neon, defina DATABASE_URL no dashboard.
+# Blueprint Render (branch mvp). No dashboard, defina DATABASE_URL com a URL pooled do Neon
+# (postgresql://...), sem aspas — valor vazio ou "" quebra o build (migrate no buildCommand).
 # https://render.com/docs/blueprint-spec
 services:
   - type: web
