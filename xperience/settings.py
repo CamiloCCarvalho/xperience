@@ -68,19 +68,27 @@ ALLOW_PUBLIC_ADMIN_REGISTRATION = _env_flag(
     False,
 )
 
+_render_external_host = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "").strip()
+
 _allowed_hosts = _csv_env("DJANGO_ALLOWED_HOSTS")
 ALLOWED_HOSTS: list[str] = _allowed_hosts or ["192.168.1.5", "127.0.0.1"]
+if _render_external_host and _render_external_host not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(_render_external_host)
 
 CSRF_TRUSTED_ORIGINS: list[str] = _csv_env("DJANGO_CSRF_TRUSTED_ORIGINS")
+if _render_external_host:
+    _render_origin = f"https://{_render_external_host}"
+    if _render_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_render_origin)
 
 if not DEBUG:
     if not os.environ.get("SECRET_KEY", "").strip():
         raise ImproperlyConfigured(
             "SECRET_KEY deve estar definida no ambiente quando DJANGO_DEBUG=false."
         )
-    if not ALLOWED_HOSTS:
+    if not ALLOWED_HOSTS and not _render_external_host:
         raise ImproperlyConfigured(
-            "DJANGO_ALLOWED_HOSTS deve listar o host público (ex.: seu-app.onrender.com)."
+            "Defina DJANGO_ALLOWED_HOSTS ou rode no Render (RENDER_EXTERNAL_HOSTNAME)."
         )
 
 
