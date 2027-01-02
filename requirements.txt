@@ -1,7 +1,6 @@
 django==6.0.3
-
-# Ferramentas de tipagem (usadas no pyproject.toml)
-django-stubs==6.0.1
-mypy==1.19.1
-pre-commit==4.5.1
 pillow==12.1.1
+gunicorn==23.0.0
+whitenoise==6.8.2
+dj-database-url==2.3.0
+psycopg[binary]==3.2.13

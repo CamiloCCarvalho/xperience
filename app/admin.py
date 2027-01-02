@@ -1,4 +1,7 @@
 from django.contrib import admin
+from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
+
+from app.forms import AdminUserCreationForm
 
 from .models import (
     BoardCard,
@@ -25,7 +28,8 @@ from .models import (
 
 
 @admin.register(User)
-class UserAdmin(admin.ModelAdmin):
+class UserAdmin(DjangoUserAdmin):
+    add_form = AdminUserCreationForm
     ordering = ("-created_at",)
     list_display = (
         "email",
@@ -39,8 +43,23 @@ class UserAdmin(admin.ModelAdmin):
     search_fields = ("email", "first_name", "last_name")
     readonly_fields = ("created_at", "updated_at", "last_login", "date_joined")
     filter_horizontal = ("groups", "user_permissions")
+    add_fieldsets = (
+        (
+            None,
+            {
+                "classes": ("wide",),
+                "fields": (
+                    "email",
+                    "first_name",
+                    "platform_role",
+                    "password1",
+                    "password2",
+                ),
+            },
+        ),
+    )
     fieldsets = (
-        (None, {"fields": ("email",)}),
+        (None, {"fields": ("email", "password")}),
         ("Plataforma", {"fields": ("platform_role",)}),
         (
             "Perfil",
@@ -84,6 +103,15 @@ class UserAdmin(admin.ModelAdmin):
             {"fields": ("last_login", "date_joined", "created_at", "updated_at")},
         ),
     )
+
+    def has_add_permission(self, request):
+        return request.user.is_superuser
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser
 
 
 @admin.register(Workspace)

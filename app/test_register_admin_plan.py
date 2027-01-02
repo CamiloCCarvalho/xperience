@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -35,6 +35,7 @@ def _payload(**overrides):
     return data
 
 
+@override_settings(ALLOW_PUBLIC_ADMIN_REGISTRATION=True)
 class RegisterAdminPlanTests(TestCase):
     def setUp(self):
         self.url = reverse("public-register-admin-plan")

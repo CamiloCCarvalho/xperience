@@ -1,14 +1,15 @@
 from decimal import Decimal
 
 from django.contrib import messages
-from django.contrib.auth import login, logout
-from django.contrib.auth import authenticate
+from django.contrib.auth import authenticate, login, logout
+from django.http import Http404
 from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from app.content.home import data_page_home
 from app.forms import AdminPlanRegisterForm, AdminRegisterForm, LoginForm
 from app.models import SubscriptionPlan, User
+from app.platform_registration import public_admin_registration_enabled
 from app.workspace_session import (
     clear_admin_workspace,
     clear_member_workspace,
@@ -47,7 +48,8 @@ def home(request):
         return redirect("admin-workspaces")
 
     login_form = LoginForm(prefix="login")
-    register_form = AdminRegisterForm(prefix="register")
+    registration_open = public_admin_registration_enabled()
+    register_form = AdminRegisterForm(prefix="register") if registration_open else None
 
     if request.method == "POST":
         form_kind = request.POST.get("form")
@@ -61,7 +63,9 @@ def home(request):
                     login(request, user)
                     return _safe_next_redirect(request, user)
                 login_form.add_error(None, "Email ou senha inválidos.")
-        elif form_kind == "register":
+        elif (
+            form_kind == "register" and registration_open and register_form is not None
+        ):
             register_form = AdminRegisterForm(request.POST, prefix="register")
             if register_form.is_valid():
                 register_form.save()
@@ -90,6 +94,9 @@ def register(request):
     Diferente do register_admin_plan, esta view NÃO faz auto-login —
     o novo admin precisa logar manualmente em /login/.
     """
+    if not public_admin_registration_enabled():
+        raise Http404
+
     if request.method == "POST":
         form = AdminRegisterForm(request.POST)
         if form.is_valid():
@@ -188,6 +195,9 @@ def register_admin_plan(request):
     (sem reaproveitar dados do usuário logado), e cada POST tenta
     criar um NOVO admin — independente de quem está logado.
     """
+    if not public_admin_registration_enabled():
+        raise Http404
+
     if request.method == "POST":
         form = AdminPlanRegisterForm(request.POST)
         if form.is_valid():
@@ -211,4 +221,3 @@ def register_admin_plan(request):
     # GET
     form = AdminPlanRegisterForm()
     return render(request, page_public + "register_admin_plan.html", {"form": form})
-

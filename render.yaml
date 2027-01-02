@@ -1,0 +1,26 @@
+# Blueprint Render (branch mvp). Após criar o Neon, defina DATABASE_URL no dashboard.
+# https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: xperience
+    runtime: python
+    branch: mvp
+    plan: free
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+    startCommand: gunicorn xperience.wsgi:application --bind 0.0.0.0:$PORT
+    releaseCommand: python manage.py migrate --noinput
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: DJANGO_DEBUG
+        value: "false"
+      - key: DJANGO_ALLOW_PUBLIC_ADMIN_REGISTRATION
+        value: "false"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: DJANGO_ALLOWED_HOSTS
+        sync: false
+      - key: DJANGO_CSRF_TRUSTED_ORIGINS
+        sync: false

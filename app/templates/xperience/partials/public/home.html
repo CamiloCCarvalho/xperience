@@ -7,6 +7,7 @@
     </div>
 </main>
 
+{% if allow_public_admin_registration and register_form %}
 <div class="auth-modal-overlay" id="register-modal" role="dialog" aria-modal="true" aria-labelledby="register-modal-title" aria-hidden="true" hidden style="position:fixed; inset:0; z-index:200; display:none; align-items:center; justify-content:center; padding:20px;">
     <div class="auth-modal-panel auth-panel auth-panel-signup auth-panel--register-admin">
         <div class="auth-modal-header">
@@ -58,10 +59,11 @@
         </p>
     </div>
 </div>
+{% endif %}
 
 <script>
 window.homeAuthModalState = {
     showLogin: {% if login_form.errors %}true{% else %}false{% endif %},
-    showRegister: {% if register_form.errors %}true{% else %}false{% endif %}
+    showRegister: {% if allow_public_admin_registration and register_form and register_form.errors %}true{% else %}false{% endif %}
 };
 </script>

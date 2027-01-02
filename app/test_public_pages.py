@@ -63,7 +63,7 @@ class PublicPagesTests(TestCase):
         self.assertContains(response, "Equipe")
         self.assertContains(response, "R$ 19,90/mês")
         self.assertNotContains(response, "Oculto")
-        self.assertContains(response, reverse("public-register-admin-plan"))
+        self.assertNotContains(response, reverse("public-register-admin-plan"))
 
     def test_terms_page_is_marked_as_draft(self):
         response = self.client.get(reverse("public-terms"))
@@ -90,7 +90,6 @@ class PublicLoginModalTests(TestCase):
         "public-prices",
         "public-terms",
         "public-login",
-        "public-register",
     )
 
     def setUp(self):
@@ -113,11 +112,11 @@ class PublicLoginModalTests(TestCase):
                 self.assertContains(response, "public_home_auth_modal.js", count=1)
                 self.assertContains(response, f'action="{reverse("public-home")}"')
 
-    def test_page_without_auth_buttons_has_no_login_modal(self):
-        response = self.client.get(reverse("public-register-admin-plan"))
-        self.assertEqual(response.status_code, 200)
-        self.assertNotContains(response, 'id="login-modal"')
-        self.assertNotContains(response, "public_home_auth_modal.js")
+    def test_closed_register_routes_are_not_found(self):
+        for name in ("public-register", "public-register-admin-plan"):
+            with self.subTest(route=name):
+                response = self.client.get(reverse(name))
+                self.assertEqual(response.status_code, 404)
 
     def test_modal_login_post_authenticates_and_redirects(self):
         response = self.client.post(
